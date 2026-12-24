@@ -13,10 +13,13 @@ import android.view.Gravity
 import android.view.View
 import android.widget.*
 import android.provider.Settings
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : Activity() {
-    private val ink = Color.rgb(39, 54, 58)
-    private val muted = Color.rgb(83, 101, 104)
+    private val ink = Color.rgb(24, 35, 48)
+    private val muted = Color.rgb(65, 78, 91)
     private val prefs by lazy { getSharedPreferences("tablet_home", MODE_PRIVATE) }
     private val allowed = listOf(
         "Gmail", "Google", "YouTube", "WhatsApp", "ChatGPT", "Spotify", "Gemini",
@@ -37,134 +40,171 @@ class MainActivity : Activity() {
         immersive()
     }
 
+    @Suppress("DEPRECATION")
     private fun immersive() {
         window.decorView.systemUiVisibility =
             View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
             View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
     }
 
-    private fun bg(color: Int, radius: Float) = GradientDrawable().apply {
-        setColor(color); cornerRadius = radius
-    }
+    private fun rounded(color: Int, radius: Float, stroke: Int = 0) =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = radius
+            if (stroke != 0) setStroke(1, stroke)
+        }
 
-    private fun label(value: String, size: Float, color: Int, bold: Boolean = false) =
+    private fun text(value: String, size: Float, color: Int, bold: Boolean = false) =
         TextView(this).apply {
-            text = value; textSize = size; setTextColor(color)
+            text = value
+            textSize = size
+            setTextColor(color)
             if (bold) setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER_VERTICAL
+            maxLines = 1
         }
 
     private fun buildHome() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(26, 18, 26, 16)
-            background = bg(0xFF657D7B.toInt(), 0f)
-        }
-        val savedWallpaper = prefs.getString("wallpaper", null)
-        if (savedWallpaper != null) {
-            try {
-                val uri = Uri.parse(savedWallpaper)
-                contentResolver.openInputStream(uri)?.use { stream ->
-                    val drawable = android.graphics.drawable.Drawable.createFromStream(stream, null)
-                    root.background = drawable
-                }
-            } catch (_: Exception) { }
-        } else {
-            root.background = GradientDrawable(
+            setPadding(24, 18, 24, 16)
+            background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xFF29474D.toInt(), 0xFF718A84.toInt(), 0xFFB7BBA9.toInt())
+                intArrayOf(0xFF28485D.toInt(), 0xFF638B9B.toInt(), 0xFFD1BFA9.toInt())
             )
         }
 
-        val header = LinearLayout(this).apply {
+        // Keep the selected scenic image as the full-screen background.
+        prefs.getString("wallpaper", null)?.let { saved ->
+            try {
+                contentResolver.openInputStream(Uri.parse(saved))?.use { stream ->
+                    android.graphics.drawable.Drawable.createFromStream(stream, null)?.let {
+                        root.background = it
+                    }
+                }
+            } catch (_: Exception) { }
+        }
+
+        val apps = findAllowedApps()
+
+        // Compact search bar and settings control; no greeting header.
+        val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        header.addView(label("Good day", 23f, Color.WHITE, true),
-            LinearLayout.LayoutParams(0, 42, 1f))
-        val customize = Button(this).apply {
-            text = "Customize"
-            textSize = 11f
-            setTextColor(ink)
-            background = bg(0xDDECEDE6.toInt(), 24f)
+        val search = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(18, 0, 18, 0)
+            background = rounded(0xDDF8FAFC.toInt(), 30f, 0x66FFFFFF)
+            setOnClickListener { openSearch() }
+            addView(text("⌕", 27f, ink, true))
+            addView(text("   Search the web", 16f, ink).apply { alpha = 0.88f },
+                LinearLayout.LayoutParams(0, 54, 1f))
+            addView(text("Google", 13f, ink, true))
+        }
+        top.addView(search, LinearLayout.LayoutParams(0, 54, 1f))
+        val settings = TextView(this).apply {
+            text = "  ⚙  "
+            textSize = 22f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            background = rounded(0x55FFFFFF, 28f, 0x66FFFFFF)
             setOnClickListener { showCustomize() }
         }
-        header.addView(customize, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, 42
-        ))
-        root.addView(header)
+        top.addView(settings, LinearLayout.LayoutParams(58, 54).apply { leftMargin = 12 })
+        root.addView(top)
 
-        val panels = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        panels.addView(panel("WEATHER", "Open weather", "☁") {
+        // Small translucent shortcut cards instead of oversized empty panels.
+        val cards = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 14, 0, 8)
+        }
+        cards.addView(infoCard("WEATHER", "Open weather", "☼") {
             launchByNames(listOf("Weather"))
-        }, LinearLayout.LayoutParams(0, 92, 1f).apply { rightMargin = 8 })
-        panels.addView(panel("GOOGLE SEARCH", "Search the web", "⌕") {
-            try { startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra("query", "")) }
-            catch (_: Exception) { launchByNames(listOf("Google", "Chrome")) }
-        }, LinearLayout.LayoutParams(0, 92, 1f).apply { leftMargin = 8 })
-        root.addView(panels)
+        }, LinearLayout.LayoutParams(0, 82, 1f).apply { rightMargin = 7 })
+        val date = SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Date())
+        val time = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())
+        cards.addView(infoCard(date.uppercase(Locale.getDefault()), time, "◷") {
+            launchByNames(listOf("Clock"))
+        }, LinearLayout.LayoutParams(0, 82, 1f).apply { leftMargin = 7 })
+        root.addView(cards)
 
-        root.addView(label("Your apps", 17f, Color.WHITE, true).apply {
-            setPadding(4, 10, 0, 5)
-        })
-
-        val apps = findAllowedApps()
-        val scroll = ScrollView(this)
+        val gridScroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            setPadding(0, 4, 0, 4)
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
         val grid = GridLayout(this).apply {
             columnCount = 7
             alignmentMode = GridLayout.ALIGN_BOUNDS
             useDefaultMargins = false
+            setPadding(0, 8, 0, 8)
         }
         apps.forEach { app ->
-            val tile = appTile(app.first, app.second, app.third)
-            val lp = GridLayout.LayoutParams().apply {
-                width = 0; height = 82
-                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-                setMargins(3, 2, 3, 2)
-            }
-            grid.addView(tile, lp)
+            grid.addView(appTile(app.first, app.second, app.third),
+                GridLayout.LayoutParams().apply {
+                    width = 0
+                    height = 100
+                    columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                    setMargins(3, 5, 3, 5)
+                })
         }
-        scroll.addView(grid)
-        root.addView(scroll, LinearLayout.LayoutParams(
+        gridScroll.addView(grid)
+        root.addView(gridScroll, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
 
+        // Floating, frosted dock.
         val dock = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            background = bg(0xDDECEDE6.toInt(), 32f)
-            setPadding(8, 5, 8, 5)
+            background = rounded(0xDDF7F9FC.toInt(), 34f, 0x88FFFFFF.toInt())
+            elevation = 12f
+            setPadding(13, 7, 13, 7)
         }
         dockNames.forEach { name ->
             val app = apps.firstOrNull { it.first.contains(name, true) }
             if (app != null) {
-                dock.addView(ImageView(this).apply {
-                    setImageDrawable(app.second)
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    setPadding(8, 3, 8, 3)
+                val holder = FrameLayout(this).apply {
                     setOnClickListener { launch(app.third) }
-                }, LinearLayout.LayoutParams(54, 46).apply {
-                    leftMargin = 5; rightMargin = 5
+                    addView(ImageView(this@MainActivity).apply {
+                        setImageDrawable(app.second)
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                    }, FrameLayout.LayoutParams(46, 46, Gravity.CENTER))
+                }
+                dock.addView(holder, LinearLayout.LayoutParams(56, 50).apply {
+                    leftMargin = 3
+                    rightMargin = 3
                 })
             }
         }
         root.addView(dock, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, 54
+            LinearLayout.LayoutParams.WRAP_CONTENT, 58
         ).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = 7 })
         setContentView(root)
     }
 
-    private fun panel(title: String, subtitle: String, symbol: String, action: () -> Unit): View {
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+    private fun infoCard(title: String, subtitle: String, symbol: String, action: () -> Unit): View =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(16, 8, 16, 8)
-            background = bg(0xDDEDEDE5.toInt(), 22f)
+            setPadding(16, 8, 12, 8)
+            background = rounded(0xCCF5F8FA.toInt(), 22f, 0x66FFFFFF)
+            elevation = 3f
             setOnClickListener { action() }
-            addView(label("$symbol   $title", 13f, ink, true))
-            addView(label(subtitle, 11f, muted))
+            addView(text(symbol, 27f, ink, true))
+            val copy = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(12, 0, 0, 0)
+                addView(text(title, 11f, muted, true))
+                addView(text(subtitle, 17f, ink, true))
+            }
+            addView(copy, LinearLayout.LayoutParams(0, -1, 1f))
+            addView(text("›", 24f, muted))
         }
-    }
 
     private fun findAllowedApps(): List<Triple<String, Drawable, Intent>> {
         val pm = packageManager
@@ -187,16 +227,31 @@ class MainActivity : Activity() {
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(2, 2, 2, 2)
+            setPadding(3, 5, 3, 5)
             setOnClickListener { launch(intent) }
-            addView(ImageView(this@MainActivity).apply {
-                setImageDrawable(icon); scaleType = ImageView.ScaleType.FIT_CENTER
-            }, LinearLayout.LayoutParams(40, 40))
-            addView(label(name, 10f, Color.WHITE).apply { gravity = Gravity.CENTER })
+            addView(FrameLayout(this@MainActivity).apply {
+                background = rounded(0x33FFFFFF, 19f, 0x22FFFFFF)
+                addView(ImageView(this@MainActivity).apply {
+                    setImageDrawable(icon)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                }, FrameLayout.LayoutParams(50, 50, Gravity.CENTER))
+            }, LinearLayout.LayoutParams(62, 62))
+            addView(text(name, 11f, Color.WHITE, true).apply {
+                gravity = Gravity.CENTER
+                setShadowLayer(3f, 0f, 1f, 0x99000000.toInt())
+            }, LinearLayout.LayoutParams(-1, 25))
         }
 
     private fun launch(intent: Intent) {
-        try { startActivity(intent) } catch (_: Exception) { }
+        try { startActivity(intent) }
+        catch (_: Exception) {
+            Toast.makeText(this, "This app could not be opened", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun openSearch() {
+        try { startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra("query", "")) }
+        catch (_: Exception) { launchByNames(listOf("Google", "Chrome")) }
     }
 
     private fun launchByNames(names: List<String>) {
@@ -213,17 +268,14 @@ class MainActivity : Activity() {
     }
 
     private fun showCustomize() {
-        val options = arrayOf("Choose wallpaper", "Open Android Home settings", "Cancel")
+        val options = arrayOf("Choose scenic wallpaper", "Open Android Home settings", "Cancel")
         android.app.AlertDialog.Builder(this)
-            .setTitle("Customize home screen")
+            .setTitle("Home screen")
             .setItems(options) { _, which ->
                 when (which) {
                     0 -> chooseWallpaper()
-                    1 -> try {
-                        startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
-                    } catch (_: Exception) {
-                        startActivity(Intent(Settings.ACTION_SETTINGS))
-                    }
+                    1 -> try { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
+                         catch (_: Exception) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
                 }
             }.show()
     }
@@ -235,7 +287,9 @@ class MainActivity : Activity() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
         try { startActivityForResult(intent, 41) }
-        catch (_: Exception) { Toast.makeText(this, "Could not open image picker", Toast.LENGTH_SHORT).show() }
+        catch (_: Exception) {
+            Toast.makeText(this, "Could not open image picker", Toast.LENGTH_SHORT).show()
+        }
     }
 
     @Deprecated("Deprecated by Android, retained for broad compatibility")
