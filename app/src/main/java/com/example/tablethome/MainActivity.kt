@@ -4,9 +4,7 @@ import android.app.Activity
 import android.os.Bundle
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
+import android.graphics.*
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.view.Gravity
@@ -16,10 +14,9 @@ import android.provider.Settings
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.*
 
 class MainActivity : Activity() {
-    private val ink = Color.rgb(24, 35, 48)
-    private val muted = Color.rgb(65, 78, 91)
     private val prefs by lazy { getSharedPreferences("tablet_home", MODE_PRIVATE) }
     private val allowed = listOf(
         "Gmail", "Google", "YouTube", "WhatsApp", "ChatGPT", "Spotify", "Gemini",
@@ -28,250 +25,188 @@ class MainActivity : Activity() {
         "Device Care", "Authenticator"
     )
     private val dockNames = listOf("Gmail", "Google", "YouTube", "WhatsApp", "Spotify")
+    private fun dp(v: Float) = (v * resources.displayMetrics.density).toInt()
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        immersive()
-        buildHome()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        immersive()
-    }
+    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); immersive(); buildHome() }
+    override fun onResume() { super.onResume(); immersive() }
 
     @Suppress("DEPRECATION")
     private fun immersive() {
-        window.decorView.systemUiVisibility =
-            View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE
     }
 
-    private fun rounded(color: Int, radius: Float, stroke: Int = 0) =
-        GradientDrawable().apply {
-            setColor(color)
-            cornerRadius = radius
-            if (stroke != 0) setStroke(1, stroke)
+    private fun glass(color: Int = 0xBFEAF2F8.toInt(), radius: Float = 28f) =
+        android.graphics.drawable.GradientDrawable().apply {
+            setColor(color); cornerRadius = dp(radius).toFloat()
+            setStroke(dp(1f), 0x66FFFFFF)
         }
 
-    private fun text(value: String, size: Float, color: Int, bold: Boolean = false) =
+    private fun label(value: String, size: Float, color: Int, bold: Boolean = false) =
         TextView(this).apply {
-            text = value
-            textSize = size
-            setTextColor(color)
+            text = value; textSize = size; setTextColor(color)
             if (bold) setTypeface(typeface, Typeface.BOLD)
-            gravity = Gravity.CENTER_VERTICAL
-            maxLines = 1
+            gravity = Gravity.CENTER; maxLines = 1
         }
 
     private fun buildHome() {
-        val root = LinearLayout(this).apply {
+        val root = FrameLayout(this)
+        root.addView(ScenicWallpaperView(this), FrameLayout.LayoutParams(-1, -1))
+
+        val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 18, 24, 16)
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xFF28485D.toInt(), 0xFF638B9B.toInt(), 0xFFD1BFA9.toInt())
-            )
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(28f), dp(18f), dp(28f), dp(18f))
         }
+        root.addView(page, FrameLayout.LayoutParams(-1, -1))
 
-        // Keep the selected scenic image as the full-screen background.
-        prefs.getString("wallpaper", null)?.let { saved ->
-            try {
-                contentResolver.openInputStream(Uri.parse(saved))?.use { stream ->
-                    android.graphics.drawable.Drawable.createFromStream(stream, null)?.let {
-                        root.background = it
-                    }
-                }
-            } catch (_: Exception) { }
-        }
-
-        val apps = findAllowedApps()
-
-        // Compact search bar and settings control; no greeting header.
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            gravity = Gravity.CENTER
         }
         val search = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(18, 0, 18, 0)
-            background = rounded(0xDDF8FAFC.toInt(), 30f, 0x66FFFFFF)
+            setPadding(dp(22f), 0, dp(22f), 0)
+            background = glass(0xDDF5F8FC.toInt(), 30f)
+            elevation = dp(5f).toFloat()
+            addView(label("⌕", 28f, 0xFF263746.toInt(), true))
+            addView(label("Search the web", 16f, 0xFF263746.toInt()).apply {
+                gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14f), 0, 0, 0)
+            }, LinearLayout.LayoutParams(0, -1, 1f))
+            addView(label("Google", 13f, 0xFF405568.toInt(), true))
             setOnClickListener { openSearch() }
-            addView(text("⌕", 27f, ink, true))
-            addView(text("   Search the web", 16f, ink).apply { alpha = 0.88f },
-                LinearLayout.LayoutParams(0, 54, 1f))
-            addView(text("Google", 13f, ink, true))
         }
-        top.addView(search, LinearLayout.LayoutParams(0, 54, 1f))
-        val settings = TextView(this).apply {
-            text = "  ⚙  "
-            textSize = 22f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            background = rounded(0x55FFFFFF, 28f, 0x66FFFFFF)
-            setOnClickListener { showCustomize() }
+        top.addView(search, LinearLayout.LayoutParams(dp(520f), dp(54f)))
+        val gear = TextView(this).apply {
+            text = "⚙"; textSize = 23f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            background = glass(0x55FFFFFF, 28f); setOnClickListener { showCustomize() }
         }
-        top.addView(settings, LinearLayout.LayoutParams(58, 54).apply { leftMargin = 12 })
-        root.addView(top)
+        top.addView(gear, LinearLayout.LayoutParams(dp(54f), dp(54f)).apply { leftMargin = dp(14f) })
+        page.addView(top)
 
-        // Small translucent shortcut cards instead of oversized empty panels.
-        val cards = LinearLayout(this).apply {
+        val infoRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(0, 14, 0, 8)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(17f), 0, dp(8f))
         }
-        cards.addView(infoCard("WEATHER", "Open weather", "☼") {
+        infoRow.addView(widgetCard("WEATHER", "Open weather", "☀") {
             launchByNames(listOf("Weather"))
-        }, LinearLayout.LayoutParams(0, 82, 1f).apply { rightMargin = 7 })
-        val date = SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Date())
+        }, LinearLayout.LayoutParams(dp(270f), dp(88f)).apply { rightMargin = dp(9f) })
+        val date = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date())
         val time = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())
-        cards.addView(infoCard(date.uppercase(Locale.getDefault()), time, "◷") {
+        infoRow.addView(widgetCard(date.uppercase(Locale.getDefault()), time, "◷") {
             launchByNames(listOf("Clock"))
-        }, LinearLayout.LayoutParams(0, 82, 1f).apply { leftMargin = 7 })
-        root.addView(cards)
+        }, LinearLayout.LayoutParams(dp(270f), dp(88f)).apply { leftMargin = dp(9f) })
+        page.addView(infoRow)
 
-        val gridScroll = ScrollView(this).apply {
-            isFillViewport = true
-            clipToPadding = false
-            setPadding(0, 4, 0, 4)
-            overScrollMode = View.OVER_SCROLL_NEVER
-        }
+        val apps = findAllowedApps()
         val grid = GridLayout(this).apply {
-            columnCount = 7
-            alignmentMode = GridLayout.ALIGN_BOUNDS
-            useDefaultMargins = false
-            setPadding(0, 8, 0, 8)
+            columnCount = 7; alignmentMode = GridLayout.ALIGN_BOUNDS; useDefaultMargins = false
+            setPadding(0, dp(6f), 0, dp(4f))
         }
         apps.forEach { app ->
             grid.addView(appTile(app.first, app.second, app.third),
                 GridLayout.LayoutParams().apply {
-                    width = 0
-                    height = 100
+                    width = 0; height = dp(116f)
                     columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-                    setMargins(3, 5, 3, 5)
+                    setMargins(dp(4f), dp(3f), dp(4f), dp(3f))
                 })
         }
-        gridScroll.addView(grid)
-        root.addView(gridScroll, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
-        ))
+        val gridWidth = min(dp(1160f), resources.displayMetrics.widthPixels - dp(48f))
+        page.addView(grid, LinearLayout.LayoutParams(gridWidth, 0, 1f))
 
-        // Floating, frosted dock.
         val dock = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            background = rounded(0xDDF7F9FC.toInt(), 34f, 0x88FFFFFF.toInt())
-            elevation = 12f
-            setPadding(13, 7, 13, 7)
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            background = glass(0xDDF7F9FC.toInt(), 34f)
+            elevation = dp(14f).toFloat(); setPadding(dp(14f), dp(7f), dp(14f), dp(7f))
         }
         dockNames.forEach { name ->
-            val app = apps.firstOrNull { it.first.contains(name, true) }
-            if (app != null) {
-                val holder = FrameLayout(this).apply {
-                    setOnClickListener { launch(app.third) }
-                    addView(ImageView(this@MainActivity).apply {
-                        setImageDrawable(app.second)
-                        scaleType = ImageView.ScaleType.FIT_CENTER
-                    }, FrameLayout.LayoutParams(46, 46, Gravity.CENTER))
-                }
-                dock.addView(holder, LinearLayout.LayoutParams(56, 50).apply {
-                    leftMargin = 3
-                    rightMargin = 3
-                })
+            val app = apps.firstOrNull { it.first.contains(name, true) } ?: return@forEach
+            val item = FrameLayout(this).apply {
+                setOnClickListener { launch(app.third) }
+                addView(ImageView(this@MainActivity).apply {
+                    setImageDrawable(app.second); scaleType = ImageView.ScaleType.FIT_CENTER
+                }, FrameLayout.LayoutParams(dp(52f), dp(52f), Gravity.CENTER))
             }
+            dock.addView(item, LinearLayout.LayoutParams(dp(62f), dp(56f)).apply {
+                leftMargin = dp(3f); rightMargin = dp(3f)
+            })
         }
-        root.addView(dock, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, 58
-        ).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = 7 })
+        page.addView(dock, LinearLayout.LayoutParams(-2, dp(68f)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(6f)
+        })
         setContentView(root)
     }
 
-    private fun infoCard(title: String, subtitle: String, symbol: String, action: () -> Unit): View =
+    private fun widgetCard(title: String, value: String, glyph: String, action: () -> Unit) =
         LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(16, 8, 12, 8)
-            background = rounded(0xCCF5F8FA.toInt(), 22f, 0x66FFFFFF)
-            elevation = 3f
-            setOnClickListener { action() }
-            addView(text(symbol, 27f, ink, true))
-            val copy = LinearLayout(this@MainActivity).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(12, 0, 0, 0)
-                addView(text(title, 11f, muted, true))
-                addView(text(subtitle, 17f, ink, true))
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(17f), dp(9f), dp(15f), dp(9f))
+            background = glass(0xCFEAF2F8.toInt(), 23f); elevation = dp(4f).toFloat()
+            addView(label(glyph, 27f, 0xFF253A4A.toInt(), true))
+            val words = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12f), 0, 0, 0)
+                addView(label(title, 10f, 0xFF425665.toInt(), true).apply { gravity = Gravity.START })
+                addView(label(value, 16f, 0xFF1C2D3B.toInt(), true).apply { gravity = Gravity.START })
             }
-            addView(copy, LinearLayout.LayoutParams(0, -1, 1f))
-            addView(text("›", 24f, muted))
+            addView(words, LinearLayout.LayoutParams(0, -1, 1f))
+            addView(label("›", 22f, 0xFF526879.toInt()))
+            setOnClickListener { action() }
         }
 
     private fun findAllowedApps(): List<Triple<String, Drawable, Intent>> {
         val pm = packageManager
         val query = Intent(Intent.ACTION_MAIN, null).addCategory(Intent.CATEGORY_LAUNCHER)
-        val results = try { pm.queryIntentActivities(query, PackageManager.MATCH_ALL) }
-                     catch (_: Exception) { emptyList() }
-        val output = mutableListOf<Triple<String, Drawable, Intent>>()
-        for (wanted in allowed) {
+        val results = try { pm.queryIntentActivities(query, PackageManager.MATCH_ALL) } catch (_: Exception) { emptyList() }
+        val out = mutableListOf<Triple<String, Drawable, Intent>>()
+        allowed.forEach { wanted ->
             val info = results.firstOrNull {
-                it.loadLabel(pm).toString().equals(wanted, true) ||
-                it.loadLabel(pm).toString().contains(wanted, true)
-            } ?: continue
-            val launch = pm.getLaunchIntentForPackage(info.activityInfo.packageName) ?: continue
-            output.add(Triple(info.loadLabel(pm).toString(), info.loadIcon(pm), launch))
+                val title = it.loadLabel(pm).toString()
+                title.equals(wanted, true) || title.contains(wanted, true)
+            } ?: return@forEach
+            val intent = pm.getLaunchIntentForPackage(info.activityInfo.packageName) ?: return@forEach
+            out.add(Triple(info.loadLabel(pm).toString(), info.loadIcon(pm), intent))
         }
-        return output.distinctBy { it.first.lowercase() }
+        return out.distinctBy { it.first.lowercase() }
     }
 
-    private fun appTile(name: String, icon: Drawable, intent: Intent): View =
+    private fun appTile(name: String, icon: Drawable, intent: Intent) =
         LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(3, 5, 3, 5)
-            setOnClickListener { launch(intent) }
-            addView(FrameLayout(this@MainActivity).apply {
-                background = rounded(0x33FFFFFF, 19f, 0x22FFFFFF)
-                addView(ImageView(this@MainActivity).apply {
-                    setImageDrawable(icon)
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                }, FrameLayout.LayoutParams(50, 50, Gravity.CENTER))
-            }, LinearLayout.LayoutParams(62, 62))
-            addView(text(name, 11f, Color.WHITE, true).apply {
-                gravity = Gravity.CENTER
-                setShadowLayer(3f, 0f, 1f, 0x99000000.toInt())
-            }, LinearLayout.LayoutParams(-1, 25))
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            setPadding(dp(2f), dp(3f), dp(2f), dp(3f)); setOnClickListener { launch(intent) }
+            addView(ImageView(this@MainActivity).apply {
+                setImageDrawable(icon); scaleType = ImageView.ScaleType.FIT_CENTER
+                elevation = dp(5f).toFloat()
+            }, LinearLayout.LayoutParams(dp(70f), dp(70f)))
+            addView(label(name, 12f, Color.WHITE, true).apply {
+                setShadowLayer(4f, 0f, dp(1f).toFloat(), 0xAA102536.toInt())
+            }, LinearLayout.LayoutParams(-1, dp(28f)))
         }
 
     private fun launch(intent: Intent) {
-        try { startActivity(intent) }
-        catch (_: Exception) {
+        try { startActivity(intent) } catch (_: Exception) {
             Toast.makeText(this, "This app could not be opened", Toast.LENGTH_SHORT).show()
         }
     }
-
     private fun openSearch() {
         try { startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra("query", "")) }
         catch (_: Exception) { launchByNames(listOf("Google", "Chrome")) }
     }
-
     private fun launchByNames(names: List<String>) {
         val pm = packageManager
         val query = Intent(Intent.ACTION_MAIN, null).addCategory(Intent.CATEGORY_LAUNCHER)
-        val info = try {
-            pm.queryIntentActivities(query, PackageManager.MATCH_ALL).firstOrNull {
-                names.any { wanted -> it.loadLabel(pm).toString().contains(wanted, true) }
-            }
-        } catch (_: Exception) { null }
+        val info = try { pm.queryIntentActivities(query, PackageManager.MATCH_ALL).firstOrNull {
+            names.any { wanted -> it.loadLabel(pm).toString().contains(wanted, true) }
+        } } catch (_: Exception) { null }
         val intent = info?.let { pm.getLaunchIntentForPackage(it.activityInfo.packageName) }
-        if (intent != null) launch(intent)
-        else Toast.makeText(this, "No matching app found", Toast.LENGTH_SHORT).show()
+        if (intent != null) launch(intent) else Toast.makeText(this, "No matching app found", Toast.LENGTH_SHORT).show()
     }
-
     private fun showCustomize() {
-        val options = arrayOf("Choose scenic wallpaper", "Open Android Home settings", "Cancel")
-        android.app.AlertDialog.Builder(this)
-            .setTitle("Home screen")
-            .setItems(options) { _, which ->
+        android.app.AlertDialog.Builder(this).setTitle("Home screen")
+            .setItems(arrayOf("Choose scenic wallpaper", "Open Android Home settings", "Cancel")) { _, which ->
                 when (which) {
                     0 -> chooseWallpaper()
                     1 -> try { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
@@ -279,19 +214,15 @@ class MainActivity : Activity() {
                 }
             }.show()
     }
-
     private fun chooseWallpaper() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "image/*"
+            addCategory(Intent.CATEGORY_OPENABLE); type = "image/*"
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
-        try { startActivityForResult(intent, 41) }
-        catch (_: Exception) {
+        try { startActivityForResult(intent, 41) } catch (_: Exception) {
             Toast.makeText(this, "Could not open image picker", Toast.LENGTH_SHORT).show()
         }
     }
-
     @Deprecated("Deprecated by Android, retained for broad compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -299,10 +230,68 @@ class MainActivity : Activity() {
             val uri = data?.data ?: return
             try {
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                prefs.edit().putString("wallpaper", uri.toString()).apply()
-                buildHome()
-            } catch (_: Exception) {
-                Toast.makeText(this, "Could not save that wallpaper", Toast.LENGTH_SHORT).show()
+                prefs.edit().putString("wallpaper", uri.toString()).apply(); buildHome()
+            } catch (_: Exception) { Toast.makeText(this, "Could not save that wallpaper", Toast.LENGTH_SHORT).show() }
+        }
+    }
+
+    private inner class ScenicWallpaperView(context: android.content.Context) : View(context) {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        private fun path(c: Canvas, color: Int, points: List<Pair<Float, Float>>) {
+            val shape = Path()
+            points.forEachIndexed { i, pt -> if (i == 0) shape.moveTo(pt.first, pt.second) else shape.lineTo(pt.first, pt.second) }
+            shape.close(); p.color = color; p.shader = null; c.drawPath(shape, p)
+        }
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat(); val h = height.toFloat()
+            p.shader = LinearGradient(0f, 0f, w, h * .68f,
+                intArrayOf(0xFF315C78.toInt(), 0xFF9AB8C5.toInt(), 0xFFF3B77F.toInt()),
+                null, Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, w, h, p); p.shader = null
+            // warm sun and distant atmospheric glow
+            p.color = 0xFFFFD89A.toInt(); canvas.drawCircle(w * .77f, h * .43f, h * .105f, p)
+            p.shader = RadialGradient(w*.77f,h*.43f,h*.24f,0x66FFE7B6,0x00FFE7B6,Shader.TileMode.CLAMP)
+            canvas.drawRect(w*.5f,h*.2f,w,h*.7f,p); p.shader=null
+            path(canvas,0xFF526F80.toInt(), listOf(0f to h*.55f,w*.12f to h*.38f,w*.23f to h*.49f,w*.38f to h*.31f,w*.52f to h*.48f,w*.68f to h*.35f,w*.84f to h*.5f,w to h*.37f, w to h*.72f,0f to h*.72f))
+            path(canvas,0xFF344F5E.toInt(), listOf(0f to h*.63f,w*.16f to h*.48f,w*.29f to h*.59f,w*.45f to h*.43f,w*.59f to h*.6f,w*.77f to h*.47f,w to h*.61f,w to h*.76f,0f to h*.76f))
+            // lake
+            p.shader = LinearGradient(0f,h*.62f,0f,h, intArrayOf(0xFF477D91.toInt(),0xFF1D536D.toInt(),0xFF173F58.toInt()),null,Shader.TileMode.CLAMP)
+            canvas.drawRect(0f,h*.62f,w,h,p); p.shader=null
+            p.color = 0x66FFE0A8
+            for (i in 0..13) {
+                val yy = h*(.67f+i*.022f)
+                val half = w*(.018f+i*.008f)
+                canvas.drawRoundRect(w*.77f-half,yy,w*.77f+half,yy+h*.006f,8f,8f,p)
+            }
+            // dark pine silhouettes at edges
+            for (i in 0..8) {
+                val x = if (i < 5) w*(i*.035f) else w*(.84f+(i-5)*.04f)
+                val base = h*(.77f + (i%3)*.035f)
+                val ht = h*(.17f+(i%3)*.035f)
+                p.color = if (i%2==0) 0xFF173E3E.toInt() else 0xFF214C4A.toInt()
+                val tree=Path().apply {
+                    moveTo(x,base-ht); lineTo(x-ht*.28f,base-ht*.28f); lineTo(x-ht*.12f,base-ht*.3f)
+                    lineTo(x-ht*.34f,base); lineTo(x+ht*.34f,base); lineTo(x+ht*.12f,base-ht*.3f)
+                    lineTo(x+ht*.28f,base-ht*.28f); close()
+                }
+                canvas.drawPath(tree,p)
+            }
+            // subtle dark overlay to keep app labels readable
+            p.shader = LinearGradient(0f,0f,0f,h,0x160A2030,0x550A2030,Shader.TileMode.CLAMP)
+            canvas.drawRect(0f,0f,w,h,p); p.shader=null
+            // Use a selected photo wallpaper when the user has chosen one.
+            prefs.getString("wallpaper", null)?.let { saved ->
+                try {
+                    contentResolver.openInputStream(Uri.parse(saved))?.use { stream ->
+                        val bitmap = BitmapFactory.decodeStream(stream)
+                        if (bitmap != null) {
+                            p.color = Color.WHITE
+                            canvas.drawBitmap(bitmap, null, Rect(0,0,width,height), p)
+                            bitmap.recycle()
+                        }
+                    }
+                } catch (_: Exception) { }
             }
         }
     }
