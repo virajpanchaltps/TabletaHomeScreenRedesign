@@ -106,18 +106,23 @@ class MainActivity : Activity() {
     }
 
     private inner class SwipeFrame:FrameLayout(this){
-        private var sx=0f;private var sy=0f;private val slop=ViewConfiguration.get(this@MainActivity).scaledTouchSlop
+        private var sx=0f;private var sy=0f;private var swiping=false
+        private val slop=ViewConfiguration.get(this@MainActivity).scaledTouchSlop
         override fun dispatchTouchEvent(ev:MotionEvent):Boolean{
-            if(ev.action==MotionEvent.ACTION_DOWN){sx=ev.x;sy=ev.y}
-            val handled=super.dispatchTouchEvent(ev)
-            if(ev.action==MotionEvent.ACTION_UP){
+            if(ev.action==MotionEvent.ACTION_DOWN){sx=ev.x;sy=ev.y;swiping=false}
+            if(ev.action==MotionEvent.ACTION_MOVE){
                 val dx=ev.x-sx;val dy=ev.y-sy
-                if(abs(dx)>dp(60f)&&abs(dx)>abs(dy)*1.2f){
-                    if(dx<0&&page<1){page=1;render();return true}
-                    if(dx>0&&page>0){page=0;render();return true}
-                }
+                if(abs(dx)>maxOf(slop,dp(24f))&&abs(dx)>abs(dy)*1.15f) swiping=true
+                if(swiping) return true
             }
-            return handled
+            if(ev.action==MotionEvent.ACTION_UP&&swiping){
+                val dx=ev.x-sx
+                if(dx<0&&page<1) page=1 else if(dx>0&&page>0) page=0
+                post { render() }
+                return true
+            }
+            if(ev.action==MotionEvent.ACTION_CANCEL){swiping=false}
+            return super.dispatchTouchEvent(ev)
         }
     }
 
