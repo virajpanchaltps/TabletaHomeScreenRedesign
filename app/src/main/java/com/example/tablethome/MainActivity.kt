@@ -178,7 +178,16 @@ class MainActivity : Activity() {
             background=android.graphics.drawable.GradientDrawable().apply{setColor(0xCDECE8E6.toInt());cornerRadius=dp(30f).toFloat();setStroke(dp(1f),0x88FFFFFF.toInt())}
             elevation=dp(9f).toFloat();setPadding(dp(10f),dp(5f),dp(10f),dp(5f))
         }
-        dockSpecs.forEach{s->findApp(s)?.let{dock.addView(dockIcon(it),LinearLayout.LayoutParams(dp(62f),dp(59f)).apply{leftMargin=dp(2f);rightMargin=dp(2f)}})}
+        dockSpecs.forEach { spec ->
+            val entry = findApp(spec)
+            if (entry != null) {
+                val params = LinearLayout.LayoutParams(dp(62f), dp(59f)).apply {
+                    leftMargin = dp(2f)
+                    rightMargin = dp(2f)
+                }
+                dock.addView(dockIcon(entry), params)
+            }
+        }
         bottom.addView(dock,LinearLayout.LayoutParams(-2,dp(69f)))
         pageLayout.addView(bottom)
         setContentView(root)
@@ -286,7 +295,7 @@ class MainActivity : Activity() {
                 val path=Path().apply{moveTo(w*x,-h*.1f);cubicTo(w*(x+.18f),h*.24f,w*(x-.18f),h*.48f,w*(x-.22f),h*1.1f);lineTo(w*(x+.12f),h*1.1f);cubicTo(w*(x+.12f),h*.56f,w*(x+.48f),h*.26f,w*(x+.59f),-h*.1f);close()}
                 p.setShadowLayer(dp(12f).toFloat(),0f,dp(4f).toFloat(),0x55352C2B);p.color=0x33231D2B;c.drawPath(path,p);p.clearShadowLayer()
                 p.shader=LinearGradient(0f,0f,w,h,intArrayOf(color,0x00FFFFFF,color),null,Shader.TileMode.CLAMP);c.drawPath(path,p);p.shader=null
-                p.color=0x99FFFFFF;p.style=Paint.Style.STROKE;p.strokeWidth=dp(1f).toFloat();c.drawPath(path,p);p.style=Paint.Style.FILL
+                p.color=0x99FFFFFF.toInt();p.style=Paint.Style.STROKE;p.strokeWidth=dp(1f).toFloat();c.drawPath(path,p);p.style=Paint.Style.FILL
             }
             p.shader=LinearGradient(0f,0f,0f,h,0x11000000,0x22000000,Shader.TileMode.CLAMP);c.drawRect(0f,0f,w,h,p);p.shader=null
         }
