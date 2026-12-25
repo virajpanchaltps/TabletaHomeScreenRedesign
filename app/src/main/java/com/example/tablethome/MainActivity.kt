@@ -219,7 +219,7 @@ class MainActivity : Activity() {
         c.setOnClickListener{launchSpec(homeSpecs[9])};return c
     }
     private fun nowPlayingWidget():View{
-        val c=card().apply{setPadding(dp(10f),dp(10f),dp(10f),dp(9f)}}
+        val c=card().apply{setPadding(dp(10f),dp(10f),dp(10f),dp(9f))}
         c.addView(txt("NOW PLAYING",10f,0xFF766C69.toInt(),true))
         val spotify=findApp(dockSpecs[2])
         if(spotify!=null)c.addView(ImageView(this).apply{setImageDrawable(spotify.icon);scaleType=ImageView.ScaleType.FIT_CENTER},LinearLayout.LayoutParams(dp(42f),dp(42f)).apply{topMargin=dp(5f)})
