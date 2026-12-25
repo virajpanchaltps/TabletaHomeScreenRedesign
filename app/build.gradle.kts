@@ -9,8 +9,8 @@ android {
         applicationId = "com.example.tablethome"
         minSdk = 26
         targetSdk = 31
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 4
+        versionName = "1.4"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
