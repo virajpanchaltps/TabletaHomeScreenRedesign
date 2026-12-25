@@ -235,7 +235,13 @@ class MainActivity : Activity() {
         val next=txt("›",24f,0xFF37343A.toInt(),true);next.setOnClickListener{mediaController?.transportControls?.skipToNext()}
         controls.addView(prev,LinearLayout.LayoutParams(dp(35f),dp(30f)));controls.addView(toggle,LinearLayout.LayoutParams(dp(35f),dp(30f)));controls.addView(next,LinearLayout.LayoutParams(dp(35f),dp(30f)))
         c.addView(controls)
-        c.setOnClickListener{if(mediaController==null)try{startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}catch(_:Exception){}else launchSpec(dockSpecs[2])}
+        c.setOnClickListener {
+            if(mediaController==null) {
+                try { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } catch(_:Exception) {}
+            } else {
+                launchSpec(dockSpecs[2])
+            }
+        }
         return c
     }
     private fun appTile(a:AppEntry)=LinearLayout(this).apply{
