@@ -88,6 +88,9 @@ class MainActivity : Activity() {
         }
         homeApps=homeSpecs.mapNotNull{find(it)}.distinctBy{it.pkg}.toMutableList()
         extraApps=extraSpecs.mapNotNull{find(it)}.filter{a->(homeApps+dockSpecs.mapNotNull{find(it)}).none{it.pkg==a.pkg}}.distinctBy{it.pkg}.toMutableList()
+        val prefs=getPreferences(0)
+        fun restore(list:MutableList<AppEntry>,key:String){val order=prefs.getString(key,"")!!.split(",").filter{it.isNotBlank()};if(order.isNotEmpty()){val rank=order.withIndex().associate{it.value to it.index};list.sortBy{rank[it.pkg]?:Int.MAX_VALUE}}}
+        restore(homeApps,"home_order");restore(extraApps,"extra_order")
         apps.clear();(homeApps+extraApps+dockSpecs.mapNotNull{find(it)}).forEach{apps[it.pkg]=it}
     }
 
@@ -103,13 +106,13 @@ class MainActivity : Activity() {
             if(ev.action==MotionEvent.ACTION_DOWN){sx=ev.x;sy=ev.y;swiping=false}
             if(ev.action==MotionEvent.ACTION_MOVE){
                 val dx=ev.x-sx;val dy=ev.y-sy
-                if(abs(dx)>maxOf(slop,dp(24f))&&abs(dx)>abs(dy)*1.15f) swiping=true
+                if(!arrangeMode&&abs(dx)>maxOf(slop,dp(24f))&&abs(dx)>abs(dy)*1.15f) swiping=true
                 if(swiping) return true
             }
             if(ev.action==MotionEvent.ACTION_UP&&swiping){
                 val dx=ev.x-sx
-                if(dx<0&&page<1) page=1 else if(dx>0&&page>0) page=0
-                post { render() }
+                val next=if(dx<0&&page<1)1 else if(dx>0&&page>0)0 else page
+                if(next!=page){animate().translationX(if(dx<0)-width.toFloat() else width.toFloat()).setDuration(110).withEndAction{page=next;render()}.start()}
                 return true
             }
             if(ev.action==MotionEvent.ACTION_CANCEL){swiping=false}
@@ -171,9 +174,9 @@ class MainActivity : Activity() {
             orientation=LinearLayout.HORIZONTAL
             gravity=Gravity.CENTER
             background=android.graphics.drawable.GradientDrawable().apply{
-                setColor(0x66F4F7FA.toInt())
+                setColor(0x557E8D9B.toInt())
                 cornerRadius=dp(34f).toFloat()
-                setStroke(dp(1f),0x99FFFFFF.toInt())
+                setStroke(dp(1f),0xAAFFFFFF.toInt())
             }
             elevation=dp(12f).toFloat()
             setPadding(dp(26f),dp(5f),dp(26f),dp(5f))
@@ -203,7 +206,7 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){super.onActivityResult(requestCode,resultCode,data);if(requestCode==201&&resultCode==RESULT_OK){val u=data?.data?:return;try{contentResolver.takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION)}catch(_:Exception){};wallpaperUri=u;getPreferences(0).edit().putString("wallpaper",u.toString()).apply();render()}}
     private fun loadGalleryPhoto(view:ImageView){if(checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE)!=PM.PERMISSION_GRANTED){view.setImageDrawable(null);return};try{val c=contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,arrayOf(MediaStore.Images.Media._ID),null,null,MediaStore.Images.Media.DATE_ADDED+" DESC");c?.use{if(it.moveToFirst()){val id=it.getLong(0);val u=Uri.withAppendedPath(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,id.toString());view.setImageURI(u)}}}catch(_:Exception){}}
     private fun openSatelliteMap(){if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PM.PERMISSION_GRANTED){requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION),203);return};try{val lm=getSystemService(LOCATION_SERVICE) as LocationManager;val loc=try{lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)?:lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)}catch(_:SecurityException){null};val uri=if(loc!=null)Uri.parse("https://www.google.com/maps/@?api=1&map_action=map&center=${loc.latitude},${loc.longitude}&zoom=18&basemap=satellite") else Uri.parse("geo:0,0?q=My+Location");startActivity(Intent(Intent.ACTION_VIEW,uri).apply{setPackage("com.google.android.apps.maps")})}catch(_:Exception){launchSpec(homeSpecs[3])}}
-    private fun showAppMenu(a:AppEntry){val popup=PopupMenu(this,rootFrame);popup.menu.add("Open").setOnMenuItemClickListener{launch(a.intent);true};popup.menu.add("App info").setOnMenuItemClickListener{startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+a.pkg)));true};popup.menu.add("Move to "+if(page==0)"page 2" else "page 1").setOnMenuItemClickListener{if(page==0){homeApps.remove(a);extraApps.add(a)}else{extraApps.remove(a);homeApps.add(a)};saveAppOrder();render();true};popup.menu.add("Uninstall (if allowed)").setOnMenuItemClickListener{startActivity(Intent(Intent.ACTION_DELETE,Uri.parse("package:"+a.pkg)));true};popup.show()}
+    private fun showAppMenu(a:AppEntry){val popup=PopupMenu(this,rootFrame);popup.menu.add("Open").setOnMenuItemClickListener{launch(a.intent);true};popup.menu.add("Arrange apps").setOnMenuItemClickListener{arrangeMode=true;Toast.makeText(this,"Long-press an icon and drag it to a new position",Toast.LENGTH_LONG).show();render();true};popup.menu.add("App info").setOnMenuItemClickListener{startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+a.pkg)));true};popup.menu.add("Move to "+if(page==0)"page 2" else "page 1").setOnMenuItemClickListener{if(page==0){homeApps.remove(a);extraApps.add(a)}else{extraApps.remove(a);homeApps.add(a)};saveAppOrder();render();true};popup.menu.add("Uninstall (if allowed)").setOnMenuItemClickListener{startActivity(Intent(Intent.ACTION_DELETE,Uri.parse("package:"+a.pkg)));true};popup.show()}
     private fun saveAppOrder(){getPreferences(0).edit().putString("home_order",homeApps.joinToString(","){it.pkg}).putString("extra_order",extraApps.joinToString(","){it.pkg}).apply()}\n    override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(grantResults.isNotEmpty()&&grantResults[0]==PM.PERMISSION_GRANTED){if(requestCode==203)openSatelliteMap() else render()}}
     private fun txt(s:String,size:Float,color:Int,bold:Boolean=false,gravity:Int=Gravity.CENTER)=TextView(this).apply{
         text=s;textSize=size;setTextColor(color);this.gravity=gravity;maxLines=2
