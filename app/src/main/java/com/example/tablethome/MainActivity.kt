@@ -1,15 +1,10 @@
 package com.example.tablethome
 
 import android.app.Activity
-import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.*
 import android.graphics.drawable.Drawable
-import android.media.session.MediaController
-import android.media.session.MediaSessionManager
-import android.media.MediaMetadata
-import android.media.session.PlaybackState
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -17,7 +12,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.widget.*
-import android.service.notification.NotificationListenerService
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -63,10 +57,8 @@ class MainActivity : Activity() {
     private var homeApps:List<AppEntry> = emptyList()
     private var extraApps:List<AppEntry> = emptyList()
     private var page = 0
-    private var mediaController:MediaController? = null
     private var mediaTitle = "Nothing Playing"
     private var mediaArtist = "Start music on your device"
-    private var mediaPlay = false
     private var rootFrame:SwipeFrame? = null
     private fun dp(v:Float)=(v*resources.displayMetrics.density).toInt()
 
@@ -93,16 +85,8 @@ class MainActivity : Activity() {
     }
 
     private fun refreshMedia(){
-        try{
-            val mgr=getSystemService(MEDIA_SESSION_SERVICE) as MediaSessionManager
-            val sessions=mgr.getActiveSessions(ComponentName(this,MediaAccessService::class.java))
-            mediaController=sessions.firstOrNull{it.playbackState?.state==PlaybackState.STATE_PLAYING}?:sessions.firstOrNull()
-            val metadata=mediaController?.metadata
-            mediaTitle=metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)?:if(sessions.isEmpty())"Nothing Playing" else "Media ready"
-            mediaArtist=metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)?: "Tap play to resume"
-            mediaPlay=mediaController?.playbackState?.state==PlaybackState.STATE_PLAYING
-        }catch(_:SecurityException){mediaController=null;mediaTitle="Connect Now Playing";mediaArtist="Enable media access"}
-        catch(_:Exception){mediaController=null;mediaTitle="Nothing Playing";mediaArtist="Start music on your device"}
+        mediaTitle = "Ready to play"
+        mediaArtist = "Open Spotify to listen"
     }
 
     private inner class SwipeFrame:FrameLayout(this){
@@ -232,27 +216,15 @@ class MainActivity : Activity() {
         c.addView(txt("NOW PLAYING",10f,0xFF766C69.toInt(),true))
         val spotify=findApp(dockSpecs[2])
         if(spotify!=null)c.addView(ImageView(this).apply{setImageDrawable(spotify.icon);scaleType=ImageView.ScaleType.FIT_CENTER},LinearLayout.LayoutParams(dp(42f),dp(42f)).apply{topMargin=dp(5f)})
-        c.addView(txt(mediaTitle,12f,0xFF353238.toInt(),true))
-        c.addView(txt(mediaArtist,9f,0xFF77717A.toInt()))
-        val controls=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER}
-        val prev=txt("‹",24f,0xFF37343A.toInt(),true);prev.setOnClickListener{mediaController?.transportControls?.skipToPrevious()}
-        val toggle=txt(if(mediaPlay)"Ⅱ" else "▶",20f,0xFF3C765D.toInt(),true);toggle.setOnClickListener{
-            if(mediaController==null){try{startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}catch(_:Exception){}}
-            else if(mediaPlay)mediaController?.transportControls?.pause() else mediaController?.transportControls?.play()
-            toggle.text=if(mediaPlay)"▶" else "Ⅱ";mediaPlay=!mediaPlay
-        }
-        val next=txt("›",24f,0xFF37343A.toInt(),true);next.setOnClickListener{mediaController?.transportControls?.skipToNext()}
-        controls.addView(prev,LinearLayout.LayoutParams(dp(35f),dp(30f)));controls.addView(toggle,LinearLayout.LayoutParams(dp(35f),dp(30f)));controls.addView(next,LinearLayout.LayoutParams(dp(35f),dp(30f)))
-        c.addView(controls)
-        c.setOnClickListener {
-            if(mediaController==null) {
-                try { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } catch(_:Exception) {}
-            } else {
-                launchSpec(dockSpecs[2])
-            }
-        }
+        c.addView(txt("Ready to play",12f,0xFF353238.toInt(),true))
+        c.addView(txt("Open Spotify to listen",9f,0xFF77717A.toInt()))
+        val play=txt("▶  Open Spotify",13f,0xFF3C765D.toInt(),true)
+        play.setOnClickListener{launchSpec(dockSpecs[2])}
+        c.addView(play,LinearLayout.LayoutParams(-1,dp(34f)))
+        c.setOnClickListener{launchSpec(dockSpecs[2])}
         return c
     }
+
     private fun appTile(a:AppEntry)=LinearLayout(this).apply{
         orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setOnClickListener{launch(a.intent)}
         addView(ImageView(this@MainActivity).apply{setImageDrawable(a.icon);scaleType=ImageView.ScaleType.FIT_CENTER},LinearLayout.LayoutParams(dp(66f),dp(66f)))
@@ -301,5 +273,3 @@ class MainActivity : Activity() {
         }
     }
 }
-
-class MediaAccessService:NotificationListenerService()
