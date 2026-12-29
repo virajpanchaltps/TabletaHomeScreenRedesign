@@ -7,6 +7,13 @@ import android.graphics.*
 import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.provider.Settings
+import android.provider.MediaStore
+import android.net.Uri
+import android.Manifest
+import android.content.pm.PackageManager as PM
+import android.location.LocationManager
+import android.content.ClipData
+import android.view.DragEvent
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -53,18 +60,19 @@ class MainActivity : Activity() {
         AppSpec("Authenticator",listOf("authenticator"),listOf("com.azure.authenticator"))
     )
     private val apps = mutableMapOf<String,AppEntry>()
-    private var homeApps:List<AppEntry> = emptyList()
-    private var extraApps:List<AppEntry> = emptyList()
+    private var homeApps:MutableList<AppEntry> = mutableListOf()
+    private var extraApps:MutableList<AppEntry> = mutableListOf()
     private var page = 0
-    private var mediaTitle = "Nothing Playing"
-    private var mediaArtist = "Start music on your device"
+    private var wallpaperUri:Uri? = null
+    private var mediaTitle = "No media playing"
+    private var mediaArtist = "Open Spotify to start listening"
     private var rootFrame:SwipeFrame? = null
     private fun dp(v:Float)=(v*resources.displayMetrics.density).toInt()
 
-    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);hideBars();loadApps();refreshMedia();render()}
+    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.setBackgroundDrawableResource(android.R.color.black);hideBars();wallpaperUri=getPreferences(0).getString("wallpaper",null)?.let{Uri.parse(it)};loadApps();refreshMedia();render()}
     override fun onResume(){super.onResume();hideBars();refreshMedia();if(rootFrame!=null)render()}
     @Suppress("DEPRECATION")
-    private fun hideBars(){window.decorView.systemUiVisibility=View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE}
+    private fun hideBars(){window.decorView.systemUiVisibility=View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION}
 
     private fun loadApps(){
         val pm=packageManager
@@ -78,14 +86,14 @@ class MainActivity : Activity() {
             val exact=s.packages.firstNotNullOfOrNull{p->all.firstOrNull{it.pkg.equals(p,true)}}
             return exact?:all.firstOrNull{a->s.aliases.any{a.title.equals(it,true)}}?:all.firstOrNull{a->s.aliases.any{a.title.contains(it,true)}}
         }
-        homeApps=homeSpecs.mapNotNull{find(it)}.distinctBy{it.pkg}
-        extraApps=extraSpecs.mapNotNull{find(it)}.filter{a->(homeApps+dockSpecs.mapNotNull{find(it)}).none{it.pkg==a.pkg}}.distinctBy{it.pkg}
+        homeApps=homeSpecs.mapNotNull{find(it)}.distinctBy{it.pkg}.toMutableList()
+        extraApps=extraSpecs.mapNotNull{find(it)}.filter{a->(homeApps+dockSpecs.mapNotNull{find(it)}).none{it.pkg==a.pkg}}.distinctBy{it.pkg}.toMutableList()
         apps.clear();(homeApps+extraApps+dockSpecs.mapNotNull{find(it)}).forEach{apps[it.pkg]=it}
     }
 
     private fun refreshMedia(){
-        mediaTitle = "Ready to play"
-        mediaArtist = "Open Spotify to listen"
+        mediaTitle = "No media playing"
+        mediaArtist = "Start playback in Spotify"
     }
 
     private inner class SwipeFrame:FrameLayout(this){
@@ -111,13 +119,17 @@ class MainActivity : Activity() {
 
     private fun render(){
         val root=SwipeFrame();rootFrame=root
-        root.addView(ReferenceWallpaper(this),FrameLayout.LayoutParams(-1,-1))
-        val pageLayout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(30f),dp(8f),dp(30f),dp(13f))}
+        val wallpaper=ImageView(this).apply{scaleType=ImageView.ScaleType.CENTER_CROP;setBackgroundColor(0xFF9A8778.toInt());wallpaperUri?.let{setImageURI(it)}}
+        root.addView(wallpaper,FrameLayout.LayoutParams(-1,-1))
+        root.setOnDragListener { _, e -> if(e.action==DragEvent.ACTION_DROP){val pkg=e.clipData.getItemAt(0).text.toString();val item=(homeApps+extraApps).firstOrNull{it.pkg==pkg};if(item!=null){if(page==0){extraApps.remove(item);if(!homeApps.contains(item))homeApps.add(item)}else{homeApps.remove(item);if(!extraApps.contains(item))extraApps.add(item)};saveAppOrder();render()};true}else e.action==DragEvent.ACTION_DRAG_STARTED||e.action==DragEvent.ACTION_DRAG_ENTERED||e.action==DragEvent.ACTION_DRAG_EXITED||e.action==DragEvent.ACTION_DRAG_ENDED }
+        val pageLayout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(30f),0,dp(30f),dp(4f))}
         root.addView(pageLayout,FrameLayout.LayoutParams(-1,-1))
 
         val status=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(15f),0,dp(15f),0)}
         status.addView(txt(SimpleDateFormat("h:mm a  EEE, MMM d",Locale.getDefault()).format(Date()),11f,Color.WHITE,true,Gravity.START),LinearLayout.LayoutParams(0,dp(24f),1f))
-        status.addView(txt("◉  Wi-Fi     100%  ▰",11f,Color.WHITE,true,Gravity.END))
+        val wallpaperBtn=txt("◉",17f,Color.WHITE,true,Gravity.END).apply{setOnClickListener{pickWallpaper()};contentDescription="Choose wallpaper"}
+        status.addView(wallpaperBtn,LinearLayout.LayoutParams(dp(40f),dp(24f)))
+        status.addView(txt("Wi-Fi     100%  ▰",11f,Color.WHITE,true,Gravity.END))
         pageLayout.addView(status)
 
         if(page==0){
@@ -135,9 +147,7 @@ class MainActivity : Activity() {
             pageLayout.addView(widgets)
         }else{
             val header=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(18f),dp(10f),0,dp(12f))}
-            header.addView(txt("More Apps",24f,Color.WHITE,true,Gravity.START))
-            header.addView(txt("Your remaining apps",12f,0xFFF8F3EC.toInt(),false,Gravity.START))
-            pageLayout.addView(header)
+            
         }
 
         val current=if(page==0)homeApps else extraApps
@@ -161,12 +171,12 @@ class MainActivity : Activity() {
             orientation=LinearLayout.HORIZONTAL
             gravity=Gravity.CENTER
             background=android.graphics.drawable.GradientDrawable().apply{
-                setColor(0xBDEDEAE8.toInt())
+                setColor(0x66F4F7FA.toInt())
                 cornerRadius=dp(34f).toFloat()
-                setStroke(dp(1f),0xAFFFFFFF.toInt())
+                setStroke(dp(1f),0x99FFFFFF.toInt())
             }
             elevation=dp(12f).toFloat()
-            setPadding(dp(20f),dp(7f),dp(20f),dp(7f))
+            setPadding(dp(26f),dp(5f),dp(26f),dp(5f))
         }
         dockSpecs.forEach { spec ->
             val entry=findApp(spec)
@@ -182,12 +192,19 @@ class MainActivity : Activity() {
                 dock.addView(slot,LinearLayout.LayoutParams(0,dp(62f),1f))
             }
         }
-        bottom.addView(dock,LinearLayout.LayoutParams((resources.displayMetrics.widthPixels*.88f).toInt(),dp(82f)))
+        bottom.addView(dock,LinearLayout.LayoutParams((resources.displayMetrics.widthPixels*.90f).toInt(),dp(82f)))
 
         pageLayout.addView(bottom)
         setContentView(root)
     }
 
+    private fun pickWallpaper(){val i=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type="image/*"};startActivityForResult(i,201)}
+    @Deprecated("Deprecated in Android API")
+    override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){super.onActivityResult(requestCode,resultCode,data);if(requestCode==201&&resultCode==RESULT_OK){val u=data?.data?:return;try{contentResolver.takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION)}catch(_:Exception){};wallpaperUri=u;getPreferences(0).edit().putString("wallpaper",u.toString()).apply();render()}}
+    private fun loadGalleryPhoto(view:ImageView){if(checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE)!=PM.PERMISSION_GRANTED){view.setImageDrawable(null);return};try{val c=contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,arrayOf(MediaStore.Images.Media._ID),null,null,MediaStore.Images.Media.DATE_ADDED+" DESC");c?.use{if(it.moveToFirst()){val id=it.getLong(0);val u=Uri.withAppendedPath(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,id.toString());view.setImageURI(u)}}}catch(_:Exception){}}
+    private fun openSatelliteMap(){if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PM.PERMISSION_GRANTED){requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION),203);return};try{val lm=getSystemService(LOCATION_SERVICE) as LocationManager;val loc=try{lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)?:lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)}catch(_:SecurityException){null};val uri=if(loc!=null)Uri.parse("https://www.google.com/maps/@?api=1&map_action=map&center=${loc.latitude},${loc.longitude}&zoom=18&basemap=satellite") else Uri.parse("geo:0,0?q=My+Location");startActivity(Intent(Intent.ACTION_VIEW,uri).apply{setPackage("com.google.android.apps.maps")})}catch(_:Exception){launchSpec(homeSpecs[3])}}
+    private fun showAppMenu(a:AppEntry){val popup=PopupMenu(this,rootFrame);popup.menu.add("Open").setOnMenuItemClickListener{launch(a.intent);true};popup.menu.add("App info").setOnMenuItemClickListener{startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+a.pkg)));true};popup.menu.add("Move to "+if(page==0)"page 2" else "page 1").setOnMenuItemClickListener{if(page==0){homeApps.remove(a);extraApps.add(a)}else{extraApps.remove(a);homeApps.add(a)};saveAppOrder();render();true};popup.menu.add("Uninstall (if allowed)").setOnMenuItemClickListener{startActivity(Intent(Intent.ACTION_DELETE,Uri.parse("package:"+a.pkg)));true};popup.show()}
+    private fun saveAppOrder(){getPreferences(0).edit().putString("home_order",homeApps.joinToString(","){it.pkg}).putString("extra_order",extraApps.joinToString(","){it.pkg}).apply()}
     private fun txt(s:String,size:Float,color:Int,bold:Boolean=false,gravity:Int=Gravity.CENTER)=TextView(this).apply{
         text=s;textSize=size;setTextColor(color);this.gravity=gravity;maxLines=2
         if(bold)setTypeface(typeface,android.graphics.Typeface.BOLD)
@@ -200,6 +217,7 @@ class MainActivity : Activity() {
     }
     private fun clockWidget():View{
         val c=card().apply{setPadding(dp(8f),dp(8f),dp(8f),dp(8f))}
+        c.setBackgroundColor(Color.TRANSPARENT)
         c.addView(ClockFace(this),LinearLayout.LayoutParams(-1,0,1f))
         c.addView(txt(SimpleDateFormat("EEE, d MMM",Locale.getDefault()).format(Date()),10f,0xFF514C50.toInt(),true))
         return c
@@ -209,14 +227,15 @@ class MainActivity : Activity() {
         val mapArt=MapPreview(this)
         c.addView(mapArt,LinearLayout.LayoutParams(-1,0,1f))
         c.addView(txt("Google Maps",11f,0xFF353238.toInt(),true))
-        c.setOnClickListener{launchSpec(homeSpecs[3])}
+        c.setOnClickListener{openSatelliteMap()}
         return c
     }
     private fun photoWidget():View{
         val c=card().apply{setPadding(dp(5f),dp(5f),dp(5f),dp(5f))}
-        c.addView(ScenicPreview(this),LinearLayout.LayoutParams(-1,0,1f))
-        c.addView(txt("Gallery",12f,0xFF353238.toInt(),true))
-        c.setOnClickListener{launchSpec(homeSpecs[0])}
+        val photo=ImageView(this).apply{scaleType=ImageView.ScaleType.CENTER_CROP;setBackgroundColor(0xFFB9B4AA.toInt());loadGalleryPhoto(this)}
+        c.addView(photo,LinearLayout.LayoutParams(-1,0,1f))
+        c.addView(txt("Photos",12f,0xFF353238.toInt(),true))
+        c.setOnClickListener{if(checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE)!=PM.PERMISSION_GRANTED)requestPermissions(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE),202) else launchSpec(homeSpecs[0])}
         return c
     }
     private fun nowPlayingWidget():View{
@@ -233,20 +252,18 @@ class MainActivity : Activity() {
         }
         c.addView(txt("NOW PLAYING",10f,0xFFE8E1DD.toInt(),true,Gravity.START))
         val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
-        val art=ScenicPreview(this)
+        val art=View(this).apply{background=android.graphics.drawable.GradientDrawable().apply{setColor(0xFF252525.toInt());cornerRadius=dp(10f).toFloat()}}
         row.addView(art,LinearLayout.LayoutParams(dp(70f),dp(70f)).apply{rightMargin=dp(10f)})
         val meta=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER_VERTICAL}
-        meta.addView(txt("Open Spotify",14f,Color.WHITE,true,Gravity.START))
-        meta.addView(txt("Ready when you are",10f,0xFFD8D2D0.toInt(),false,Gravity.START))
+        meta.addView(txt(mediaTitle,14f,Color.WHITE,true,Gravity.START))
+        meta.addView(txt(mediaArtist,10f,0xFFD8D2D0.toInt(),false,Gravity.START))
         row.addView(meta,LinearLayout.LayoutParams(0,-2,1f))
         c.addView(row,LinearLayout.LayoutParams(-1,0,1f))
         val progress=View(this).apply{background=android.graphics.drawable.GradientDrawable().apply{setColor(0x77FFFFFF);cornerRadius=dp(2f).toFloat()}}
         c.addView(progress,LinearLayout.LayoutParams(-1,dp(3f)).apply{topMargin=dp(8f);bottomMargin=dp(8f)})
         val controls=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER}
-        controls.addView(txt("⇄",18f,Color.WHITE,true),LinearLayout.LayoutParams(0,dp(26f),1f))
-        controls.addView(txt("◀",17f,Color.WHITE,true),LinearLayout.LayoutParams(0,dp(26f),1f))
-        controls.addView(txt("▶",18f,0xFF25D366.toInt(),true),LinearLayout.LayoutParams(0,dp(26f),1f))
-        controls.addView(txt("▶|",17f,Color.WHITE,true),LinearLayout.LayoutParams(0,dp(26f),1f))
+        controls.addView(txt("Spotify",12f,Color.WHITE,true),LinearLayout.LayoutParams(0,dp(26f),1f))
+        controls.addView(txt("Open player",12f,0xFF25D366.toInt(),true),LinearLayout.LayoutParams(0,dp(26f),1f))
         c.addView(controls)
         c.setOnClickListener{launchSpec(dockSpecs[2])}
         return c
@@ -290,6 +307,9 @@ class MainActivity : Activity() {
 
     private fun appTile(a:AppEntry)=LinearLayout(this).apply{
         orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setOnClickListener{launch(a.intent)}
+        setOnLongClickListener{showAppMenu(a);true}
+        setOnTouchListener { v,e -> if(e.action==MotionEvent.ACTION_DOWN){v.tag=System.currentTimeMillis()};false }
+        setOnLongClickListener{val clip=ClipData.newPlainText("app",a.pkg);startDragAndDrop(clip,View.DragShadowBuilder(this),null,0);showAppMenu(a);true}
         addView(ImageView(this@MainActivity).apply{setImageDrawable(a.icon);scaleType=ImageView.ScaleType.FIT_CENTER},LinearLayout.LayoutParams(dp(66f),dp(66f)))
         addView(txt(a.title,11f,Color.WHITE,true).apply{setShadowLayer(3f,0f,1f,0xAA382B2A.toInt())},LinearLayout.LayoutParams(-1,dp(25f)))
     }
@@ -310,14 +330,14 @@ class MainActivity : Activity() {
         private val p=Paint(Paint.ANTI_ALIAS_FLAG)
         override fun onDraw(c:Canvas){
             val s=min(width,height).toFloat();val cx=width/2f;val cy=height/2f;val r=s*.47f
-            p.color=Color.WHITE;c.drawCircle(cx,cy,r,p);p.color=0xFFB5A99D.toInt();p.style=Paint.Style.STROKE;p.strokeWidth=dp(1f).toFloat();c.drawCircle(cx,cy,r,p);p.style=Paint.Style.FILL
-            p.color=0xFF38343A.toInt();p.textAlign=Paint.Align.CENTER;p.textSize=s*.10f;p.typeface=android.graphics.Typeface.DEFAULT_BOLD
+            p.color=0xFF101010.toInt();c.drawCircle(cx,cy,r,p);p.color=0xFFE7B83E.toInt();p.style=Paint.Style.STROKE;p.strokeWidth=dp(1f).toFloat();c.drawCircle(cx,cy,r,p);p.style=Paint.Style.FILL
+            p.color=0xFFE7B83E.toInt();p.textAlign=Paint.Align.CENTER;p.textSize=s*.10f;p.typeface=android.graphics.Typeface.DEFAULT_BOLD
             for(i in 1..12){val a=Math.PI*(i/6.0)-Math.PI/2;c.drawText(i.toString(),cx+(r*.78*cos(a)).toFloat(),cy+(r*.78*sin(a)).toFloat()+p.textSize*.34f,p)}
             val cal=java.util.Calendar.getInstance();val m=cal.get(java.util.Calendar.MINUTE);val h=cal.get(java.util.Calendar.HOUR)+m/60f
-            p.strokeCap=Paint.Cap.ROUND;p.color=0xFF38343A.toInt();p.strokeWidth=dp(2.5f).toFloat()
+            p.strokeCap=Paint.Cap.ROUND;p.color=0xFFE7B83E.toInt();p.strokeWidth=dp(2.5f).toFloat()
             c.drawLine(cx,cy,cx+(r*.48*cos(h*Math.PI/6-Math.PI/2)).toFloat(),cy+(r*.48*sin(h*Math.PI/6-Math.PI/2)).toFloat(),p)
             p.strokeWidth=dp(1.7f).toFloat();c.drawLine(cx,cy,cx+(r*.68*cos(m*Math.PI/30-Math.PI/2)).toFloat(),cy+(r*.68*sin(m*Math.PI/30-Math.PI/2)).toFloat(),p)
-            p.color=0xFFB68C5E.toInt();c.drawCircle(cx,cy,dp(3f).toFloat(),p)
+            p.color=0xFFE7B83E.toInt();c.drawCircle(cx,cy,dp(3f).toFloat(),p)
         }
     }
     private inner class ReferenceWallpaper(context:android.content.Context):View(context){
