@@ -357,8 +357,24 @@ class MainActivity : Activity() {
     }
 
     private fun appTile(a:AppEntry)=LinearLayout(this).apply{
-        orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setOnClickListener{launch(a.intent)}
-        setOnLongClickListener{showAppMenu(a);true}
+        orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;tag=a.pkg
+        setOnClickListener{if(!arrangeMode)launch(a.intent)}
+        setOnLongClickListener{
+            if(arrangeMode){startDragAndDrop(ClipData.newPlainText("app",a.pkg),View.DragShadowBuilder(this),a,0);true}
+            else{showAppMenu(a);true}
+        }
+        setOnDragListener{_,e->
+            if(e.action==DragEvent.ACTION_DROP){
+                val from=e.localState as? AppEntry
+                if(from!=null&&from.pkg!=a.pkg){
+                    val source=if(homeApps.contains(from))homeApps else extraApps
+                    val target=if(homeApps.contains(a))homeApps else extraApps
+                    source.remove(from)
+                    val index=target.indexOf(a).coerceAtLeast(0)
+                    target.add(index,from);saveAppOrder();render()
+                };true
+            }else e.action==DragEvent.ACTION_DRAG_STARTED||e.action==DragEvent.ACTION_DRAG_ENTERED||e.action==DragEvent.ACTION_DRAG_EXITED||e.action==DragEvent.ACTION_DRAG_ENDED
+        }
         addView(ImageView(this@MainActivity).apply{setImageDrawable(a.icon);scaleType=ImageView.ScaleType.FIT_CENTER},LinearLayout.LayoutParams(dp(66f),dp(66f)))
         addView(txt(a.title,11f,Color.WHITE,true).apply{setShadowLayer(3f,0f,1f,0xAA382B2A.toInt())},LinearLayout.LayoutParams(-1,dp(25f)))
     }
