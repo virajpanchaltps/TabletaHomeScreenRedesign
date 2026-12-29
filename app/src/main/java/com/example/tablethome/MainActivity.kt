@@ -27,12 +27,11 @@ class MainActivity : Activity() {
         AppSpec("Messages", listOf("messages"), listOf("com.google.android.apps.messaging","com.samsung.android.messaging")),
         AppSpec("Chrome", listOf("chrome"), listOf("com.android.chrome")),
         AppSpec("Spotify", listOf("spotify"), listOf("com.spotify.music")),
-        AppSpec("Gmail", listOf("gmail"), listOf("com.google.android.gm")),
-        AppSpec("Calendar", listOf("calendar"), listOf("com.samsung.android.calendar")),
-        AppSpec("Gallery", listOf("gallery","photos"), listOf("com.sec.android.gallery3d"))
+        AppSpec("Samsung Notes", listOf("samsung notes","notes"), listOf("com.samsung.android.app.notes")),
+        AppSpec("WhatsApp", listOf("whatsapp"), listOf("com.whatsapp"))
     )
     private val homeSpecs = listOf(
-        AppSpec("WhatsApp",listOf("whatsapp"),listOf("com.whatsapp")),
+        AppSpec("Gallery",listOf("gallery","photos"),listOf("com.sec.android.gallery3d")),
         AppSpec("My Files",listOf("my files","files"),listOf("com.sec.android.app.myfiles")),
         AppSpec("Samsung Calendar",listOf("calendar"),listOf("com.samsung.android.calendar")),
         AppSpec("Google Maps",listOf("maps","google maps"),listOf("com.google.android.apps.maps")),
@@ -41,9 +40,9 @@ class MainActivity : Activity() {
         AppSpec("Play Store",listOf("play store"),listOf("com.android.vending")),
         AppSpec("Gemini",listOf("gemini"),listOf("com.google.android.apps.bard")),
         AppSpec("ChatGPT",listOf("chatgpt"),listOf("com.openai.chatgpt")),
-        AppSpec("Gallery",listOf("gallery","photos"),listOf("com.sec.android.gallery3d")),
         AppSpec("Galaxy Store",listOf("galaxy store"),listOf("com.sec.android.app.samsungapps")),
-        AppSpec("Settings",listOf("settings"),listOf("com.android.settings"))
+        AppSpec("Settings",listOf("settings"),listOf("com.android.settings")),
+        AppSpec("Samsung Notes",listOf("samsung notes","notes"),listOf("com.samsung.android.app.notes"))
     )
     private val extraSpecs = listOf(
         AppSpec("Google",listOf("google"),listOf("com.google.android.googlequicksearchbox")),
@@ -122,16 +121,17 @@ class MainActivity : Activity() {
         pageLayout.addView(status)
 
         if(page==0){
-            val widgets=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER;setPadding(0,dp(8f),0,dp(11f))}
-            val left=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
-            val upper=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
-            upper.addView(clockWidget(),LinearLayout.LayoutParams(0,dp(91f),1f).apply{rightMargin=dp(5f)})
-            upper.addView(mapsWidget(),LinearLayout.LayoutParams(0,dp(91f),1f).apply{leftMargin=dp(5f)})
-            left.addView(upper)
-            left.addView(weatherWidget(),LinearLayout.LayoutParams(-1,dp(68f)).apply{topMargin=dp(7f)})
-            widgets.addView(left,LinearLayout.LayoutParams(0,dp(166f),2.05f).apply{rightMargin=dp(8f)})
-            widgets.addView(photoWidget(),LinearLayout.LayoutParams(0,dp(166f),2.05f).apply{rightMargin=dp(8f)})
-            widgets.addView(nowPlayingWidget(),LinearLayout.LayoutParams(0,dp(166f),2.05f))
+            val widgets=LinearLayout(this).apply{
+                orientation=LinearLayout.HORIZONTAL
+                gravity=Gravity.CENTER
+                setPadding(0,dp(12f),0,dp(14f))
+            }
+            val left=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER}
+            left.addView(clockWidget(),LinearLayout.LayoutParams(0,dp(164f),1f).apply{rightMargin=dp(7f)})
+            left.addView(mapsWidget(),LinearLayout.LayoutParams(0,dp(164f),1f).apply{leftMargin=dp(7f)})
+            widgets.addView(left,LinearLayout.LayoutParams(0,dp(164f),2.15f).apply{rightMargin=dp(10f)})
+            widgets.addView(photoWidget(),LinearLayout.LayoutParams(0,dp(164f),2.0f).apply{rightMargin=dp(10f)})
+            widgets.addView(nowPlayingWidget(),LinearLayout.LayoutParams(0,dp(164f),2.65f))
             pageLayout.addView(widgets)
         }else{
             val header=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(18f),dp(10f),0,dp(12f))}
@@ -158,21 +158,32 @@ class MainActivity : Activity() {
         }
         bottom.addView(dots)
         val dock=LinearLayout(this).apply{
-            orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER
-            background=android.graphics.drawable.GradientDrawable().apply{setColor(0xCDECE8E6.toInt());cornerRadius=dp(30f).toFloat();setStroke(dp(1f),0x88FFFFFF.toInt())}
-            elevation=dp(9f).toFloat();setPadding(dp(10f),dp(5f),dp(10f),dp(5f))
+            orientation=LinearLayout.HORIZONTAL
+            gravity=Gravity.CENTER
+            background=android.graphics.drawable.GradientDrawable().apply{
+                setColor(0xBDEDEAE8.toInt())
+                cornerRadius=dp(34f).toFloat()
+                setStroke(dp(1f),0xAFFFFFFF.toInt())
+            }
+            elevation=dp(12f).toFloat()
+            setPadding(dp(20f),dp(7f),dp(20f),dp(7f))
         }
         dockSpecs.forEach { spec ->
-            val entry = findApp(spec)
-            if (entry != null) {
-                val params = LinearLayout.LayoutParams(dp(62f), dp(59f)).apply {
-                    leftMargin = dp(2f)
-                    rightMargin = dp(2f)
+            val entry=findApp(spec)
+            if(entry!=null){
+                val slot=LinearLayout(this).apply{
+                    orientation=LinearLayout.VERTICAL
+                    gravity=Gravity.CENTER
+                    setOnClickListener{launch(entry.intent)}
+                    addView(ImageView(this@MainActivity).apply{
+                        setImageDrawable(entry.icon);scaleType=ImageView.ScaleType.FIT_CENTER
+                    },LinearLayout.LayoutParams(dp(51f),dp(51f)))
                 }
-                dock.addView(dockIcon(entry), params)
+                dock.addView(slot,LinearLayout.LayoutParams(0,dp(62f),1f))
             }
         }
-        bottom.addView(dock,LinearLayout.LayoutParams(-2,dp(69f)))
+        bottom.addView(dock,LinearLayout.LayoutParams((resources.displayMetrics.widthPixels*.88f).toInt(),dp(82f)))
+
         pageLayout.addView(bottom)
         setContentView(root)
     }
@@ -188,41 +199,93 @@ class MainActivity : Activity() {
         elevation=dp(4f).toFloat();clipToOutline=true
     }
     private fun clockWidget():View{
-        val c=card();c.addView(ClockFace(this),LinearLayout.LayoutParams(dp(68f),dp(68f)))
-        c.addView(txt(SimpleDateFormat("EEE, d MMM",Locale.getDefault()).format(Date()),9f,0xFF514C50.toInt(),true))
+        val c=card().apply{setPadding(dp(8f),dp(8f),dp(8f),dp(8f))}
+        c.addView(ClockFace(this),LinearLayout.LayoutParams(-1,0,1f))
+        c.addView(txt(SimpleDateFormat("EEE, d MMM",Locale.getDefault()).format(Date()),10f,0xFF514C50.toInt(),true))
         return c
     }
     private fun mapsWidget():View{
-        val c=card();val a=findApp(homeSpecs[3])
-        if(a!=null)c.addView(ImageView(this).apply{setImageDrawable(a.icon);scaleType=ImageView.ScaleType.FIT_CENTER},LinearLayout.LayoutParams(dp(48f),dp(48f)))
-        c.addView(txt("Maps",11f,0xFF353238.toInt(),true))
-        c.setOnClickListener{launchSpec(homeSpecs[3])};return c
-    }
-    private fun weatherWidget():View=LinearLayout(this).apply{
-        orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(13f),dp(5f),dp(12f),dp(5f))
-        background=android.graphics.drawable.GradientDrawable().apply{setColor(0xEAF7F5F2.toInt());cornerRadius=dp(17f).toFloat();setStroke(dp(1f),0x66FFFFFF)}
-        addView(txt("☀",23f,0xFFB58B54.toInt(),true))
-        val words=LinearLayout(this@MainActivity).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(8f),0,0,0);addView(txt("WEATHER",9f,0xFF70666A.toInt(),true,Gravity.START));addView(txt("Weather at a glance",11f,0xFF353238.toInt(),true,Gravity.START))}
-        addView(words,LinearLayout.LayoutParams(0,-1,1f));setOnClickListener{try{startActivity(Intent("android.intent.action.MAIN").addCategory("android.intent.category.APP_WEATHER"))}catch(_:Exception){Toast.makeText(this@MainActivity,"No weather app found",Toast.LENGTH_SHORT).show()}}
+        val c=card().apply{setPadding(dp(8f),dp(8f),dp(8f),dp(8f))}
+        val mapArt=MapPreview(this)
+        c.addView(mapArt,LinearLayout.LayoutParams(-1,0,1f))
+        c.addView(txt("Google Maps",11f,0xFF353238.toInt(),true))
+        c.setOnClickListener{launchSpec(homeSpecs[3])}
+        return c
     }
     private fun photoWidget():View{
-        val c=card();val a=findApp(homeSpecs[9])
-        if(a!=null)c.addView(ImageView(this).apply{setImageDrawable(a.icon);scaleType=ImageView.ScaleType.FIT_CENTER},LinearLayout.LayoutParams(dp(70f),dp(70f)))
-        c.addView(txt("Gallery",13f,0xFF353238.toInt(),true));c.addView(txt("Your photos",10f,0xFF77717A.toInt()))
-        c.setOnClickListener{launchSpec(homeSpecs[9])};return c
+        val c=card().apply{setPadding(dp(5f),dp(5f),dp(5f),dp(5f))}
+        c.addView(ScenicPreview(this),LinearLayout.LayoutParams(-1,0,1f))
+        c.addView(txt("Gallery",12f,0xFF353238.toInt(),true))
+        c.setOnClickListener{launchSpec(homeSpecs[0])}
+        return c
     }
     private fun nowPlayingWidget():View{
-        val c=card().apply{setPadding(dp(10f),dp(10f),dp(10f),dp(9f))}
-        c.addView(txt("NOW PLAYING",10f,0xFF766C69.toInt(),true))
-        val spotify=findApp(dockSpecs[2])
-        if(spotify!=null)c.addView(ImageView(this).apply{setImageDrawable(spotify.icon);scaleType=ImageView.ScaleType.FIT_CENTER},LinearLayout.LayoutParams(dp(42f),dp(42f)).apply{topMargin=dp(5f)})
-        c.addView(txt("Ready to play",12f,0xFF353238.toInt(),true))
-        c.addView(txt("Open Spotify to listen",9f,0xFF77717A.toInt()))
-        val play=txt("▶  Open Spotify",13f,0xFF3C765D.toInt(),true)
-        play.setOnClickListener{launchSpec(dockSpecs[2])}
-        c.addView(play,LinearLayout.LayoutParams(-1,dp(34f)))
+        val c=LinearLayout(this).apply{
+            orientation=LinearLayout.VERTICAL
+            gravity=Gravity.CENTER_VERTICAL
+            setPadding(dp(14f),dp(12f),dp(14f),dp(10f))
+            background=android.graphics.drawable.GradientDrawable().apply{
+                setColor(0xD92B292B.toInt())
+                cornerRadius=dp(22f).toFloat()
+                setStroke(dp(1f),0x55FFFFFF)
+            }
+            elevation=dp(5f).toFloat()
+        }
+        c.addView(txt("NOW PLAYING",10f,0xFFE8E1DD.toInt(),true,Gravity.START))
+        val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
+        val art=ScenicPreview(this)
+        row.addView(art,LinearLayout.LayoutParams(dp(70f),dp(70f)).apply{rightMargin=dp(10f)})
+        val meta=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER_VERTICAL}
+        meta.addView(txt("Open Spotify",14f,Color.WHITE,true,Gravity.START))
+        meta.addView(txt("Ready when you are",10f,0xFFD8D2D0.toInt(),false,Gravity.START))
+        row.addView(meta,LinearLayout.LayoutParams(0,-2,1f))
+        c.addView(row,LinearLayout.LayoutParams(-1,0,1f))
+        val progress=View(this).apply{background=android.graphics.drawable.GradientDrawable().apply{setColor(0x77FFFFFF);cornerRadius=dp(2f).toFloat()}}
+        c.addView(progress,LinearLayout.LayoutParams(-1,dp(3f)).apply{topMargin=dp(8f);bottomMargin=dp(8f)})
+        val controls=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER}
+        controls.addView(txt("⇄",18f,Color.WHITE,true),LinearLayout.LayoutParams(0,dp(26f),1f))
+        controls.addView(txt("◀",17f,Color.WHITE,true),LinearLayout.LayoutParams(0,dp(26f),1f))
+        controls.addView(txt("▶",18f,0xFF25D366.toInt(),true),LinearLayout.LayoutParams(0,dp(26f),1f))
+        controls.addView(txt("▶|",17f,Color.WHITE,true),LinearLayout.LayoutParams(0,dp(26f),1f))
+        c.addView(controls)
         c.setOnClickListener{launchSpec(dockSpecs[2])}
         return c
+    }
+
+    private inner class ScenicPreview(context:android.content.Context):View(context){
+        private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(canvas:Canvas){
+            val w=width.toFloat();val h=height.toFloat()
+            paint.shader=LinearGradient(0f,0f,0f,h,0xFFFFD79B.toInt(),0xFF547B9A.toInt(),Shader.TileMode.CLAMP)
+            canvas.drawRect(0f,0f,w,h,paint);paint.shader=null
+            paint.color=0xFFFFE6A5.toInt();canvas.drawCircle(w*.5f,h*.43f,min(w,h)*.12f,paint)
+            paint.shader=LinearGradient(0f,h*.48f,0f,h,0xFF547F9D.toInt(),0xFF183F61.toInt(),Shader.TileMode.CLAMP)
+            canvas.drawRect(0f,h*.5f,w,h,paint);paint.shader=null
+            paint.color=0x66FFFFFF;paint.strokeWidth=dp(1f).toFloat()
+            for(i in 0..4){val y=h*(.58f+i*.075f);canvas.drawLine(w*.08f,y,w*.92f,y+dp(2f),paint)}
+            paint.color=0xFF3E302C.toInt()
+            val trunk=Path().apply{moveTo(w*.78f,h*.82f);lineTo(w*.8f,h*.45f);lineTo(w*.82f,h*.82f);close()}
+            canvas.drawPath(trunk,paint)
+            paint.color=0xFF263B32.toInt()
+            for(i in 0..4){val y=h*(.46f+i*.045f);canvas.drawOval(w*(.66f-i*.035f),y,w*(.92f+i*.02f),y+h*.12f,paint)}
+        }
+    }
+    private inner class MapPreview(context:android.content.Context):View(context){
+        private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(canvas:Canvas){
+            val w=width.toFloat();val h=height.toFloat()
+            paint.color=0xFFDDE9D9.toInt();canvas.drawRect(0f,0f,w,h,paint)
+            paint.color=0xFFBFD8B9.toInt()
+            canvas.drawRect(w*.05f,h*.08f,w*.38f,h*.38f,paint)
+            canvas.drawRect(w*.62f,h*.55f,w*.96f,h*.9f,paint)
+            paint.color=0xFFFFFFFF.toInt();paint.strokeWidth=dp(5f).toFloat()
+            for(i in 1..3){canvas.drawLine(w*i/4f,0f,w*i/4f,h,paint);canvas.drawLine(0f,h*i/4f,w,h*i/4f,paint)}
+            paint.color=0xFF8AB7D2.toInt();paint.strokeWidth=dp(3f).toFloat()
+            val route=Path().apply{moveTo(w*.05f,h*.8f);cubicTo(w*.3f,h*.55f,w*.6f,h*.72f,w*.95f,h*.18f)}
+            canvas.drawPath(route,paint)
+            paint.color=0xFF3188D8.toInt();canvas.drawCircle(w*.53f,h*.48f,dp(8f).toFloat(),paint)
+            paint.color=Color.WHITE;canvas.drawCircle(w*.53f,h*.48f,dp(3f).toFloat(),paint)
+        }
     }
 
     private fun appTile(a:AppEntry)=LinearLayout(this).apply{
