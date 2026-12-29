@@ -65,6 +65,7 @@ class MainActivity : Activity() {
     private var homeApps:MutableList<AppEntry> = mutableListOf()
     private var extraApps:MutableList<AppEntry> = mutableListOf()
     private var page = 0
+    private var arrangeMode = false
     private var wallpaperUri:Uri? = null
     private var mediaTitle = "No media playing"
     private var mediaArtist = "Start playback in Spotify"
@@ -190,8 +191,7 @@ class MainActivity : Activity() {
         val dock=LinearLayout(this).apply{
             orientation=LinearLayout.HORIZONTAL
             gravity=Gravity.CENTER
-            background=android.graphics.drawable.GradientDrawable().apply{
-                setColors(intArrayOf(0x99F5FAFF.toInt(),0x66D5E3EF.toInt(),0x66AABCCF.toInt()),android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM)
+            background=android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,intArrayOf(0x99F5FAFF.toInt(),0x66D5E3EF.toInt(),0x66AABCCF.toInt())).apply{
                 cornerRadius=dp(38f).toFloat()
                 setStroke(dp(1f),0x88FFFFFF.toInt())
             }
@@ -225,7 +225,8 @@ class MainActivity : Activity() {
     private fun loadGalleryPhoto(view:ImageView){if(checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE)!=PM.PERMISSION_GRANTED){view.setImageResource(android.R.drawable.ic_menu_gallery);return};try{val c=contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,arrayOf(MediaStore.Images.Media._ID),null,null,MediaStore.Images.Media.DATE_ADDED+" DESC");c?.use{if(it.moveToFirst()){val id=it.getLong(0);val u=Uri.withAppendedPath(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,id.toString());view.setImageURI(u)}else view.setImageResource(android.R.drawable.ic_menu_gallery)}}catch(_:Exception){view.setImageResource(android.R.drawable.ic_menu_gallery)}}
     private fun openSatelliteMap(){if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PM.PERMISSION_GRANTED&&checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)!=PM.PERMISSION_GRANTED){requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION),203);return};try{val lm=getSystemService(LOCATION_SERVICE) as LocationManager;val loc=try{lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)?:lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)}catch(_:SecurityException){null};val uri=if(loc!=null)Uri.parse("https://www.google.com/maps/@${loc.latitude},${loc.longitude},18z/data=!5m1!1e4") else Uri.parse("https://www.google.com/maps/@?api=1&map_action=map&query=My+Location&basemap=satellite");startActivity(Intent(Intent.ACTION_VIEW,uri).apply{setPackage("com.google.android.apps.maps")})}catch(_:Exception){launchSpec(homeSpecs[3])}}
     private fun showAppMenu(a:AppEntry,anchor:View){val popup=PopupMenu(this,anchor);popup.menu.add("Open").setOnMenuItemClickListener{launch(a.intent);true};popup.menu.add("Arrange apps").setOnMenuItemClickListener{arrangeMode=true;Toast.makeText(this,"Long-press an icon and drag it to a new position",Toast.LENGTH_LONG).show();render();true};popup.menu.add("App info").setOnMenuItemClickListener{startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+a.pkg)));true};popup.menu.add("Move to "+if(page==0)"page 2" else "page 1").setOnMenuItemClickListener{if(page==0){homeApps.remove(a);extraApps.add(a)}else{extraApps.remove(a);homeApps.add(a)};saveAppOrder();render();true};popup.menu.add("Uninstall (if allowed)").setOnMenuItemClickListener{startActivity(Intent(Intent.ACTION_DELETE,Uri.parse("package:"+a.pkg)));true};popup.show()}
-    private fun saveAppOrder(){getPreferences(0).edit().putString("home_order",homeApps.joinToString(","){it.pkg}).putString("extra_order",extraApps.joinToString(","){it.pkg}).apply()}\n    override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(grantResults.isNotEmpty()&&grantResults[0]==PM.PERMISSION_GRANTED){if(requestCode==203){render();openSatelliteMap()}else render()}}
+    private fun saveAppOrder(){getPreferences(0).edit().putString("home_order",homeApps.joinToString(","){it.pkg}).putString("extra_order",extraApps.joinToString(","){it.pkg}).apply()}
+    override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(grantResults.isNotEmpty()&&grantResults[0]==PM.PERMISSION_GRANTED){if(requestCode==203){render();openSatelliteMap()}else render()}}
     private fun txt(s:String,size:Float,color:Int,bold:Boolean=false,gravity:Int=Gravity.CENTER)=TextView(this).apply{
         text=s;textSize=size;setTextColor(color);this.gravity=gravity;maxLines=2
         if(bold)setTypeface(typeface,android.graphics.Typeface.BOLD)
