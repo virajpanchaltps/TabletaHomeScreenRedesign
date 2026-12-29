@@ -74,7 +74,7 @@ class MainActivity : Activity() {
     private var rootFrame:SwipeFrame? = null
     private fun dp(v:Float)=(v*resources.displayMetrics.density).toInt()
 
-    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.setBackgroundDrawableResource(android.R.color.black);hideBars();wallpaperUri=getPreferences(0).getString("wallpaper",null)?.let{Uri.parse(it)};loadApps();refreshMedia();render()}
+    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.setBackgroundDrawableResource(android.R.color.black);if(android.os.Build.VERSION.SDK_INT>=30)window.setDecorFitsSystemWindows(false);if(android.os.Build.VERSION.SDK_INT>=28)window.attributes=window.attributes.apply{layoutInDisplayCutoutMode=android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES};hideBars();wallpaperUri=getPreferences(0).getString("wallpaper",null)?.let{Uri.parse(it)};loadApps();refreshMedia();render()}
     override fun onResume(){super.onResume();hideBars();refreshMedia();if(rootFrame!=null)render()}
     @Deprecated("Deprecated in Android API")
     override fun onBackPressed(){if(arrangeMode){arrangeMode=false;render()}else super.onBackPressed()}
@@ -103,7 +103,7 @@ class MainActivity : Activity() {
 
     private fun refreshMedia(){
         mediaController=null;mediaArtwork=null
-        mediaTitle="No media session";mediaArtist="Enable media access to show playback"
+        mediaTitle="Nothing playing";mediaArtist="Play music in Spotify to see it here"
         try{
             val manager=getSystemService(MEDIA_SESSION_SERVICE) as MediaSessionManager
             val sessions=manager.getActiveSessions(ComponentName(this,MediaAccessService::class.java))
@@ -131,7 +131,7 @@ class MainActivity : Activity() {
             if(ev.action==MotionEvent.ACTION_UP&&swiping){
                 val dx=ev.x-sx
                 val next=if(dx<0&&page<1)1 else if(dx>0&&page>0)0 else page
-                if(next!=page){animate().translationX(if(dx<0)-width.toFloat() else width.toFloat()).setDuration(110).withEndAction{page=next;render()}.start()}
+                if(next!=page){page=next;render()}
                 return true
             }
             if(ev.action==MotionEvent.ACTION_CANCEL){swiping=false}
@@ -141,10 +141,9 @@ class MainActivity : Activity() {
 
     private fun render(){
         val root=SwipeFrame();rootFrame=root
-        val wallpaper=ImageView(this).apply{scaleType=ImageView.ScaleType.CENTER_CROP;setBackgroundColor(0xFF9A8778.toInt());wallpaperUri?.let{setImageURI(it)}}
-        root.addView(wallpaper,FrameLayout.LayoutParams(-1,-1))
+        if(wallpaperUri!=null){val wallpaper=ImageView(this).apply{scaleType=ImageView.ScaleType.CENTER_CROP;setImageURI(wallpaperUri)};root.addView(wallpaper,FrameLayout.LayoutParams(-1,-1))}else root.addView(ScenicPreview(this),FrameLayout.LayoutParams(-1,-1))
         root.setOnDragListener { _, e -> if(e.action==DragEvent.ACTION_DROP){val pkg=e.clipData.getItemAt(0).text.toString();val item=(homeApps+extraApps).firstOrNull{it.pkg==pkg};if(item!=null){if(page==0){extraApps.remove(item);if(!homeApps.contains(item))homeApps.add(item)}else{homeApps.remove(item);if(!extraApps.contains(item))extraApps.add(item)};saveAppOrder();render()};true}else e.action==DragEvent.ACTION_DRAG_STARTED||e.action==DragEvent.ACTION_DRAG_ENTERED||e.action==DragEvent.ACTION_DRAG_EXITED||e.action==DragEvent.ACTION_DRAG_ENDED }
-        val pageLayout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(30f),0,dp(30f),dp(4f))}
+        val pageLayout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(22f),0,dp(22f),0);clipChildren=false;clipToPadding=false}
         root.addView(pageLayout,FrameLayout.LayoutParams(-1,-1))
 
         val status=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(15f),0,dp(15f),0)}
@@ -173,14 +172,14 @@ class MainActivity : Activity() {
         }
 
         val current=if(page==0)homeApps else extraApps
-        val grid=GridLayout(this).apply{columnCount=6;rowCount=2;alignmentMode=GridLayout.ALIGN_BOUNDS;useDefaultMargins=false;setPadding(dp(3f),dp(7f),dp(3f),dp(2f))}
+        val grid=GridLayout(this).apply{columnCount=6;rowCount=2;alignmentMode=GridLayout.ALIGN_BOUNDS;useDefaultMargins=false;setPadding(dp(3f),dp(2f),dp(3f),0)}
         current.take(12).forEach{app->
             grid.addView(appTile(app),GridLayout.LayoutParams().apply{
-                width=0;height=dp(128f);columnSpec=GridLayout.spec(GridLayout.UNDEFINED,1f)
-                setMargins(dp(5f),dp(3f),dp(5f),dp(5f))
+                width=0;height=dp(108f);columnSpec=GridLayout.spec(GridLayout.UNDEFINED,1f)
+                setMargins(dp(3f),dp(1f),dp(3f),dp(1f))
             })
         }
-        pageLayout.addView(grid,LinearLayout.LayoutParams(-1,0,1f))
+        pageLayout.addView(grid,LinearLayout.LayoutParams(-1,-2))
 
         val bottom=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER}
         val dots=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER;setPadding(0,dp(1f),0,dp(7f))}
@@ -193,12 +192,12 @@ class MainActivity : Activity() {
             orientation=LinearLayout.HORIZONTAL
             gravity=Gravity.CENTER
             background=android.graphics.drawable.GradientDrawable().apply{
-                setColor(0x557E8D9B.toInt())
-                cornerRadius=dp(34f).toFloat()
-                setStroke(dp(1f),0xAAFFFFFF.toInt())
+                setColors(intArrayOf(0x99F5FAFF.toInt(),0x66D5E3EF.toInt(),0x66AABCCF.toInt()),android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM)
+                cornerRadius=dp(38f).toFloat()
+                setStroke(dp(1f),0x88FFFFFF.toInt())
             }
             elevation=dp(12f).toFloat()
-            setPadding(dp(26f),dp(5f),dp(26f),dp(5f))
+            setPadding(dp(20f),dp(7f),dp(20f),dp(7f))
         }
         dockSpecs.forEach { spec ->
             val entry=findApp(spec)
@@ -207,6 +206,7 @@ class MainActivity : Activity() {
                     orientation=LinearLayout.VERTICAL
                     gravity=Gravity.CENTER
                     setOnClickListener{launch(entry.intent)}
+                    setOnLongClickListener{showAppMenu(entry,this);true}
                     addView(ImageView(this@MainActivity).apply{
                         setImageDrawable(entry.icon);scaleType=ImageView.ScaleType.FIT_CENTER
                     },LinearLayout.LayoutParams(dp(51f),dp(51f)))
@@ -214,7 +214,7 @@ class MainActivity : Activity() {
                 dock.addView(slot,LinearLayout.LayoutParams(0,dp(62f),1f))
             }
         }
-        bottom.addView(dock,LinearLayout.LayoutParams((resources.displayMetrics.widthPixels*.90f).toInt(),dp(82f)))
+        bottom.addView(dock,LinearLayout.LayoutParams((resources.displayMetrics.widthPixels*.94f).toInt(),dp(88f)))
 
         pageLayout.addView(bottom)
         setContentView(root)
@@ -223,9 +223,9 @@ class MainActivity : Activity() {
     private fun pickWallpaper(){val i=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type="image/*"};startActivityForResult(i,201)}
     @Deprecated("Deprecated in Android API")
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){super.onActivityResult(requestCode,resultCode,data);if(requestCode==201&&resultCode==RESULT_OK){val u=data?.data?:return;try{contentResolver.takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION)}catch(_:Exception){};wallpaperUri=u;getPreferences(0).edit().putString("wallpaper",u.toString()).apply();render()}}
-    private fun loadGalleryPhoto(view:ImageView){if(checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE)!=PM.PERMISSION_GRANTED){view.setImageDrawable(null);return};try{val c=contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,arrayOf(MediaStore.Images.Media._ID),null,null,MediaStore.Images.Media.DATE_ADDED+" DESC");c?.use{if(it.moveToFirst()){val id=it.getLong(0);val u=Uri.withAppendedPath(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,id.toString());view.setImageURI(u)}}}catch(_:Exception){}}
-    private fun openSatelliteMap(){if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PM.PERMISSION_GRANTED){requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION),203);return};try{val lm=getSystemService(LOCATION_SERVICE) as LocationManager;val loc=try{lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)?:lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)}catch(_:SecurityException){null};val uri=if(loc!=null)Uri.parse("https://www.google.com/maps/@?api=1&map_action=map&center=${loc.latitude},${loc.longitude}&zoom=18&basemap=satellite") else Uri.parse("geo:0,0?q=My+Location");startActivity(Intent(Intent.ACTION_VIEW,uri).apply{setPackage("com.google.android.apps.maps")})}catch(_:Exception){launchSpec(homeSpecs[3])}}
-    private fun showAppMenu(a:AppEntry){val popup=PopupMenu(this,rootFrame);popup.menu.add("Open").setOnMenuItemClickListener{launch(a.intent);true};popup.menu.add("Arrange apps").setOnMenuItemClickListener{arrangeMode=true;Toast.makeText(this,"Long-press an icon and drag it to a new position",Toast.LENGTH_LONG).show();render();true};popup.menu.add("App info").setOnMenuItemClickListener{startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+a.pkg)));true};popup.menu.add("Move to "+if(page==0)"page 2" else "page 1").setOnMenuItemClickListener{if(page==0){homeApps.remove(a);extraApps.add(a)}else{extraApps.remove(a);homeApps.add(a)};saveAppOrder();render();true};popup.menu.add("Uninstall (if allowed)").setOnMenuItemClickListener{startActivity(Intent(Intent.ACTION_DELETE,Uri.parse("package:"+a.pkg)));true};popup.show()}
+    private fun loadGalleryPhoto(view:ImageView){if(checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE)!=PM.PERMISSION_GRANTED){view.setImageResource(android.R.drawable.ic_menu_gallery);return};try{val c=contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,arrayOf(MediaStore.Images.Media._ID),null,null,MediaStore.Images.Media.DATE_ADDED+" DESC");c?.use{if(it.moveToFirst()){val id=it.getLong(0);val u=Uri.withAppendedPath(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,id.toString());view.setImageURI(u)}else view.setImageResource(android.R.drawable.ic_menu_gallery)}}catch(_:Exception){view.setImageResource(android.R.drawable.ic_menu_gallery)}}
+    private fun openSatelliteMap(){if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PM.PERMISSION_GRANTED&&checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)!=PM.PERMISSION_GRANTED){requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION),203);return};try{val lm=getSystemService(LOCATION_SERVICE) as LocationManager;val loc=try{lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)?:lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)}catch(_:SecurityException){null};val uri=if(loc!=null)Uri.parse("https://www.google.com/maps/@${loc.latitude},${loc.longitude},18z/data=!5m1!1e4") else Uri.parse("https://www.google.com/maps/@?api=1&map_action=map&query=My+Location&basemap=satellite");startActivity(Intent(Intent.ACTION_VIEW,uri).apply{setPackage("com.google.android.apps.maps")})}catch(_:Exception){launchSpec(homeSpecs[3])}}
+    private fun showAppMenu(a:AppEntry,anchor:View){val popup=PopupMenu(this,anchor);popup.menu.add("Open").setOnMenuItemClickListener{launch(a.intent);true};popup.menu.add("Arrange apps").setOnMenuItemClickListener{arrangeMode=true;Toast.makeText(this,"Long-press an icon and drag it to a new position",Toast.LENGTH_LONG).show();render();true};popup.menu.add("App info").setOnMenuItemClickListener{startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+a.pkg)));true};popup.menu.add("Move to "+if(page==0)"page 2" else "page 1").setOnMenuItemClickListener{if(page==0){homeApps.remove(a);extraApps.add(a)}else{extraApps.remove(a);homeApps.add(a)};saveAppOrder();render();true};popup.menu.add("Uninstall (if allowed)").setOnMenuItemClickListener{startActivity(Intent(Intent.ACTION_DELETE,Uri.parse("package:"+a.pkg)));true};popup.show()}
     private fun saveAppOrder(){getPreferences(0).edit().putString("home_order",homeApps.joinToString(","){it.pkg}).putString("extra_order",extraApps.joinToString(","){it.pkg}).apply()}\n    override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(grantResults.isNotEmpty()&&grantResults[0]==PM.PERMISSION_GRANTED){if(requestCode==203)openSatelliteMap() else render()}}
     private fun txt(s:String,size:Float,color:Int,bold:Boolean=false,gravity:Int=Gravity.CENTER)=TextView(this).apply{
         text=s;textSize=size;setTextColor(color);this.gravity=gravity;maxLines=2
@@ -330,11 +330,11 @@ class MainActivity : Activity() {
                     val loc=try{lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)?:lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)}catch(_:SecurityException){null}
                     if(loc!=null){
                         val z=16;val n=1 shl z;val lat=Math.toRadians(loc.latitude.coerceIn(-85.0,85.0))
-                        val x=((loc.longitude+180.0)/360.0*n).toInt().coerceIn(0,n-1)
-                        val y=((1.0-kotlin.math.ln(kotlin.math.tan(lat)+1.0/kotlin.math.cos(lat))/Math.PI)/2.0*n).toInt().coerceIn(0,n-1)
-                        val conn=java.net.URL("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$z/$y/$x").openConnection() as java.net.HttpURLConnection
-                        conn.connectTimeout=5000;conn.readTimeout=5000;conn.connect()
-                        conn.inputStream.use{bitmap=android.graphics.BitmapFactory.decodeStream(it)};conn.disconnect()
+                        val fx=(loc.longitude+180.0)/360.0*n;val fy=(1.0-kotlin.math.ln(kotlin.math.tan(lat)+1.0/kotlin.math.cos(lat))/Math.PI)/2.0*n
+                        val cx=fx.toInt().coerceIn(1,n-2);val cy=fy.toInt().coerceIn(1,n-2)
+                        val stitched=Bitmap.createBitmap(768,768,Bitmap.Config.RGB_565);val canvas=Canvas(stitched);val p=Paint(Paint.FILTER_BITMAP_FLAG)
+                        for(ty in -1..1)for(tx in -1..1){val conn=java.net.URL("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$z/${cy+ty}/${cx+tx}").openConnection() as java.net.HttpURLConnection;conn.connectTimeout=4500;conn.readTimeout=4500;conn.connect();val tile=conn.inputStream.use{BitmapFactory.decodeStream(it)};conn.disconnect();if(tile!=null){canvas.drawBitmap(tile,null,Rect((tx+1)*256,(ty+1)*256,(tx+2)*256,(ty+2)*256),p);tile.recycle()}}
+                        val ox=(256+((fx-cx)*256).toInt()-128).coerceIn(0,512);val oy=(256+((fy-cy)*256).toInt()-128).coerceIn(0,512);bitmap=Bitmap.createBitmap(stitched,ox,oy,256,256);stitched.recycle()
                     }
                 }catch(_:Exception){}finally{loading=false;post{invalidate()}}
             }.start()
@@ -363,7 +363,7 @@ class MainActivity : Activity() {
         setOnClickListener{if(!arrangeMode)launch(a.intent)}
         setOnLongClickListener{
             if(arrangeMode){startDragAndDrop(ClipData.newPlainText("app",a.pkg),View.DragShadowBuilder(this),a,0);true}
-            else{showAppMenu(a);true}
+            else{showAppMenu(a,this);true}
         }
         setOnDragListener{_,e->
             if(e.action==DragEvent.ACTION_DROP){
