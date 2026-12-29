@@ -2,6 +2,9 @@ package com.example.tablethome
 
 import android.app.Activity
 import android.content.Intent
+import android.content.ComponentName
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
 import android.content.pm.PackageManager
 import android.graphics.*
 import android.graphics.drawable.Drawable
@@ -65,7 +68,9 @@ class MainActivity : Activity() {
     private var page = 0
     private var wallpaperUri:Uri? = null
     private var mediaTitle = "No media playing"
-    private var mediaArtist = "Open Spotify to start listening"
+    private var mediaArtist = "Start playback in Spotify"
+    private var mediaController:MediaController? = null
+    private var mediaArtwork:Bitmap? = null
     private var rootFrame:SwipeFrame? = null
     private fun dp(v:Float)=(v*resources.displayMetrics.density).toInt()
 
@@ -95,8 +100,20 @@ class MainActivity : Activity() {
     }
 
     private fun refreshMedia(){
-        mediaTitle = "No media playing"
-        mediaArtist = "Start playback in Spotify"
+        mediaController=null;mediaArtwork=null
+        mediaTitle="No media session";mediaArtist="Enable media access to show playback"
+        try{
+            val manager=getSystemService(MEDIA_SESSION_SERVICE) as MediaSessionManager
+            val sessions=manager.getActiveSessions(ComponentName(this,MediaAccessService::class.java))
+            val controller=sessions.firstOrNull()
+            if(controller!=null){
+                mediaController=controller
+                val md=controller.metadata
+                mediaTitle=md?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE)?: "Nothing playing"
+                mediaArtist=md?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)?:md?.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM)?: "Unknown artist"
+                mediaArtwork=md?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ART)?:md?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART)
+            }
+        }catch(_:SecurityException){}catch(_:Exception){}
     }
 
     private inner class SwipeFrame:FrameLayout(this){
@@ -243,32 +260,33 @@ class MainActivity : Activity() {
     }
     private fun nowPlayingWidget():View{
         val c=LinearLayout(this).apply{
-            orientation=LinearLayout.VERTICAL
-            gravity=Gravity.CENTER_VERTICAL
-            setPadding(dp(14f),dp(12f),dp(14f),dp(10f))
-            background=android.graphics.drawable.GradientDrawable().apply{
-                setColor(0xD92B292B.toInt())
-                cornerRadius=dp(22f).toFloat()
-                setStroke(dp(1f),0x55FFFFFF)
-            }
+            orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER_VERTICAL
+            setPadding(dp(14f),dp(11f),dp(14f),dp(8f))
+            background=android.graphics.drawable.GradientDrawable().apply{setColor(0xD91B1D21.toInt());cornerRadius=dp(22f).toFloat();setStroke(dp(1f),0x66FFFFFF)}
             elevation=dp(5f).toFloat()
         }
-        c.addView(txt("NOW PLAYING",10f,0xFFE8E1DD.toInt(),true,Gravity.START))
+        c.addView(txt("NOW PLAYING",10f,0xFFE8E8E8.toInt(),true,Gravity.START))
         val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
-        val art=View(this).apply{background=android.graphics.drawable.GradientDrawable().apply{setColor(0xFF252525.toInt());cornerRadius=dp(10f).toFloat()}}
-        row.addView(art,LinearLayout.LayoutParams(dp(70f),dp(70f)).apply{rightMargin=dp(10f)})
+        val art=ImageView(this).apply{scaleType=ImageView.ScaleType.CENTER_CROP;mediaArtwork?.let{setImageBitmap(it)}?:setImageResource(android.R.drawable.ic_media_play);background=android.graphics.drawable.GradientDrawable().apply{setColor(0xFF34383D.toInt());cornerRadius=dp(9f).toFloat()};clipToOutline=true}
+        row.addView(art,LinearLayout.LayoutParams(dp(68f),dp(68f)).apply{rightMargin=dp(11f)})
         val meta=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER_VERTICAL}
         meta.addView(txt(mediaTitle,14f,Color.WHITE,true,Gravity.START))
-        meta.addView(txt(mediaArtist,10f,0xFFD8D2D0.toInt(),false,Gravity.START))
-        row.addView(meta,LinearLayout.LayoutParams(0,-2,1f))
-        c.addView(row,LinearLayout.LayoutParams(-1,0,1f))
-        val progress=View(this).apply{background=android.graphics.drawable.GradientDrawable().apply{setColor(0x77FFFFFF);cornerRadius=dp(2f).toFloat()}}
-        c.addView(progress,LinearLayout.LayoutParams(-1,dp(3f)).apply{topMargin=dp(8f);bottomMargin=dp(8f)})
+        meta.addView(txt(mediaArtist,11f,0xFFD2D4D7.toInt(),false,Gravity.START))
+        row.addView(meta,LinearLayout.LayoutParams(0,-2,1f));c.addView(row,LinearLayout.LayoutParams(-1,0,1f))
         val controls=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER}
-        controls.addView(txt("Spotify",12f,Color.WHITE,true),LinearLayout.LayoutParams(0,dp(26f),1f))
-        controls.addView(txt("Open player",12f,0xFF25D366.toInt(),true),LinearLayout.LayoutParams(0,dp(26f),1f))
+        fun control(glyph:String,action:()->Unit){val v=txt(glyph,19f,Color.WHITE,true);v.setOnClickListener{action()};controls.addView(v,LinearLayout.LayoutParams(0,dp(34f),1f))}
+        control("⟲"){mediaController?.transportControls?.seekTo(0)}
+        control("◀"){mediaController?.transportControls?.skipToPrevious()}
+        val playing=mediaController?.playbackState?.state==android.media.session.PlaybackState.STATE_PLAYING
+        control(if(playing)"Ⅱ" else "▶"){val tc=mediaController?.transportControls;if(playing)tc?.pause() else tc?.play();postDelayed({refreshMedia();render()},300)}
+        control("▶|"){mediaController?.transportControls?.skipToNext()}
         c.addView(controls)
-        c.setOnClickListener{launchSpec(dockSpecs[2])}
+        if(mediaController==null){
+            val hint=txt("Tap to enable media access",10f,0xFFFFD36A.toInt(),true,Gravity.START)
+            hint.setOnClickListener{startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}
+            c.addView(hint)
+        }
+        c.setOnClickListener{if(mediaController==null)startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))else launchSpec(dockSpecs[2])}
         return c
     }
 
