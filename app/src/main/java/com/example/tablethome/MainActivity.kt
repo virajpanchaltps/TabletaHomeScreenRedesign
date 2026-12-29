@@ -76,6 +76,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.setBackgroundDrawableResource(android.R.color.black);hideBars();wallpaperUri=getPreferences(0).getString("wallpaper",null)?.let{Uri.parse(it)};loadApps();refreshMedia();render()}
     override fun onResume(){super.onResume();hideBars();refreshMedia();if(rootFrame!=null)render()}
+    @Deprecated("Deprecated in Android API")
+    override fun onBackPressed(){if(arrangeMode){arrangeMode=false;render()}else super.onBackPressed()}
     @Suppress("DEPRECATION")
     private fun hideBars(){window.decorView.systemUiVisibility=View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION}
 
@@ -278,7 +280,7 @@ class MainActivity : Activity() {
         control("⟲"){mediaController?.transportControls?.seekTo(0)}
         control("◀"){mediaController?.transportControls?.skipToPrevious()}
         val playing=mediaController?.playbackState?.state==android.media.session.PlaybackState.STATE_PLAYING
-        control(if(playing)"Ⅱ" else "▶"){val tc=mediaController?.transportControls;if(playing)tc?.pause() else tc?.play();postDelayed({refreshMedia();render()},300)}
+        control(if(playing)"Ⅱ" else "▶"){val tc=mediaController?.transportControls;if(playing)tc?.pause() else tc?.play();c.postDelayed({refreshMedia();render()},300)}
         control("▶|"){mediaController?.transportControls?.skipToNext()}
         c.addView(controls)
         if(mediaController==null){
