@@ -226,11 +226,11 @@ class MainActivity : Activity() {
         return c
     }
     private fun mapsWidget():View{
-        val c=card().apply{setPadding(dp(8f),dp(8f),dp(8f),dp(8f))}
-        val mapArt=MapPreview(this)
+        val c=card().apply{setPadding(dp(3f),dp(3f),dp(3f),dp(3f))}
+        val mapArt=SatellitePreview(this)
         c.addView(mapArt,LinearLayout.LayoutParams(-1,0,1f))
-        c.addView(txt("Google Maps",11f,0xFF353238.toInt(),true))
-        c.setOnClickListener{openSatelliteMap()}
+        c.addView(txt("Google Maps · Satellite",10f,0xFF353238.toInt(),true))
+        c.setOnClickListener{openSatelliteMap()};mapArt.setOnClickListener{openSatelliteMap()}
         return c
     }
     private fun photoWidget():View{
@@ -288,6 +288,36 @@ class MainActivity : Activity() {
             canvas.drawPath(trunk,paint)
             paint.color=0xFF263B32.toInt()
             for(i in 0..4){val y=h*(.46f+i*.045f);canvas.drawOval(w*(.66f-i*.035f),y,w*(.92f+i*.02f),y+h*.12f,paint)}
+        }
+    }
+    private inner class SatellitePreview(context:android.content.Context):View(context){
+        private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
+        private var bitmap:Bitmap?=null
+        private var loading=false
+        override fun onAttachedToWindow(){super.onAttachedToWindow();loadTile()}
+        override fun onDraw(canvas:Canvas){
+            val b=bitmap
+            if(b!=null){canvas.drawBitmap(b,null,Rect(0,0,width,height),paint);paint.color=0xFF1688FF.toInt();canvas.drawCircle(width/2f,height/2f,dp(6f).toFloat(),paint);paint.color=Color.WHITE;canvas.drawCircle(width/2f,height/2f,dp(2.5f).toFloat(),paint)}
+            else{paint.color=0xFF303B42.toInt();canvas.drawRect(0f,0f,width.toFloat(),height.toFloat(),paint);paint.color=Color.WHITE;paint.textSize=dp(11f).toFloat();paint.textAlign=Paint.Align.CENTER;canvas.drawText(if(loading)"Loading satellite…" else "Tap for satellite view",width/2f,height/2f,paint)}
+        }
+        private fun loadTile(){
+            if(loading||bitmap!=null)return
+            if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PM.PERMISSION_GRANTED&&checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)!=PM.PERMISSION_GRANTED)return
+            loading=true
+            Thread{
+                try{
+                    val lm=getSystemService(LOCATION_SERVICE) as LocationManager
+                    val loc=try{lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)?:lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)}catch(_:SecurityException){null}
+                    if(loc!=null){
+                        val z=16;val n=1 shl z;val lat=Math.toRadians(loc.latitude.coerceIn(-85.0,85.0))
+                        val x=((loc.longitude+180.0)/360.0*n).toInt().coerceIn(0,n-1)
+                        val y=((1.0-kotlin.math.ln(kotlin.math.tan(lat)+1.0/kotlin.math.cos(lat))/Math.PI)/2.0*n).toInt().coerceIn(0,n-1)
+                        val conn=java.net.URL("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$z/$y/$x").openConnection() as java.net.HttpURLConnection
+                        conn.connectTimeout=5000;conn.readTimeout=5000;conn.connect()
+                        conn.inputStream.use{bitmap=android.graphics.BitmapFactory.decodeStream(it)};conn.disconnect()
+                    }
+                }catch(_:Exception){}finally{loading=false;post{invalidate()}}
+            }.start()
         }
     }
     private inner class MapPreview(context:android.content.Context):View(context){
