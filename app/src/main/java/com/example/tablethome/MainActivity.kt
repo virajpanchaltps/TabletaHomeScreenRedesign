@@ -308,8 +308,6 @@ class MainActivity : Activity() {
     private fun appTile(a:AppEntry)=LinearLayout(this).apply{
         orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setOnClickListener{launch(a.intent)}
         setOnLongClickListener{showAppMenu(a);true}
-        setOnTouchListener { v,e -> if(e.action==MotionEvent.ACTION_DOWN){v.tag=System.currentTimeMillis()};false }
-        setOnLongClickListener{val clip=ClipData.newPlainText("app",a.pkg);startDragAndDrop(clip,View.DragShadowBuilder(this),null,0);showAppMenu(a);true}
         addView(ImageView(this@MainActivity).apply{setImageDrawable(a.icon);scaleType=ImageView.ScaleType.FIT_CENTER},LinearLayout.LayoutParams(dp(66f),dp(66f)))
         addView(txt(a.title,11f,Color.WHITE,true).apply{setShadowLayer(3f,0f,1f,0xAA382B2A.toInt())},LinearLayout.LayoutParams(-1,dp(25f)))
     }
