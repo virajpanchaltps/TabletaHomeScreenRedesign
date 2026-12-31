@@ -60,10 +60,10 @@ class MainActivity : Activity() {
     private var page = 0
     private var arrangeMode = false
     private var wallpaperUri:Uri? = null
+    private var photoUri:Uri? = null
     private var mediaTitle = "No media playing"
     private var mediaArtist = "Start playback in Spotify"
     private var mediaController:MediaController? = null
-    private var mediaArtwork:Bitmap? = null
     private var rootFrame:SwipeFrame? = null
     private fun dp(v:Float)=(v*resources.displayMetrics.density).toInt()
 
