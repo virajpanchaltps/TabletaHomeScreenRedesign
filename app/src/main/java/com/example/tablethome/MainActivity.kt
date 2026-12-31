@@ -225,33 +225,58 @@ class MainActivity : Activity() {
         return c
     }
     private fun mapsWidget():View{
-        val c=card().apply{setPadding(dp(3f),dp(3f),dp(3f),dp(3f))}
-        val mapArt=SatellitePreview(this)
-        c.addView(mapArt,LinearLayout.LayoutParams(-1,0,1f))
-        c.addView(txt("Google Maps · Satellite",10f,0xFF353238.toInt(),true))
-        c.setOnClickListener{openSatelliteMap()};mapArt.setOnClickListener{openSatelliteMap()}
+        val c=LinearLayout(this).apply{
+            orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER
+            setPadding(dp(12f),dp(12f),dp(12f),dp(10f))
+            background=android.graphics.drawable.GradientDrawable().apply{setColor(0xE9F0F2F2.toInt());cornerRadius=dp(24f).toFloat();setStroke(dp(1f),0xBFFFFFFF.toInt())}
+            elevation=dp(8f).toFloat()
+        }
+        c.addView(txt("⌖",48f,0xFF245E77.toInt(),true))
+        c.addView(txt("MY LOCATION",10f,0xFF35464D.toInt(),true))
+        c.addView(txt("Open satellite view ↗",9f,0xFF53666D.toInt(),false))
+        c.setOnClickListener{openSatelliteMap()}
         return c
     }
     private fun photoWidget():View{
-        val c=card().apply{setPadding(dp(5f),dp(5f),dp(5f),dp(5f))}
-        val photo=ImageView(this).apply{scaleType=ImageView.ScaleType.CENTER_CROP;setBackgroundColor(0xFFB9B4AA.toInt());loadGalleryPhoto(this)}
-        c.addView(photo,LinearLayout.LayoutParams(-1,0,1f))
-        c.addView(txt("Photos",12f,0xFF353238.toInt(),true))
+        val c=FrameLayout(this).apply{
+            background=android.graphics.drawable.GradientDrawable().apply{setColor(0xFF303D42.toInt());cornerRadius=dp(24f).toFloat();setStroke(dp(1f),0xBFFFFFFF.toInt())}
+            clipToOutline=true;elevation=dp(8f).toFloat()
+        }
+        val photo=ImageView(this).apply{scaleType=ImageView.ScaleType.CENTER_CROP;setBackgroundColor(0xFF82939A.toInt());loadGalleryPhoto(this)}
+        c.addView(photo,FrameLayout.LayoutParams(-1,-1))
+        val overlay=TextView(this).apply{text="PHOTOS  ·  CHOOSE IMAGE";textSize=9f;setTextColor(Color.WHITE);setTypeface(typeface,android.graphics.Typeface.BOLD);gravity=Gravity.CENTER_VERTICAL;setPadding(dp(12f),0,dp(8f),0);setShadowLayer(3f,0f,1f,Color.BLACK);background=android.graphics.drawable.GradientDrawable().apply{setColor(0x990F171B.toInt());cornerRadius=dp(14f).toFloat()}}
+        c.addView(overlay,FrameLayout.LayoutParams(-1,dp(32f),Gravity.BOTTOM))
         c.setOnClickListener{startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).apply{type="image/*"},202)}
         return c
     }
     private fun nowPlayingWidget():View{
-        val c=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(14f),dp(11f),dp(14f),dp(8f));background=android.graphics.drawable.GradientDrawable().apply{setColor(0xD91B1D21.toInt());cornerRadius=dp(22f).toFloat();setStroke(dp(1f),0x66FFFFFF)};elevation=dp(5f).toFloat()}
-        c.addView(txt("NOW PLAYING",10f,0xFFE8E8E8.toInt(),true,Gravity.START))
+        val c=LinearLayout(this).apply{
+            orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER_VERTICAL
+            setPadding(dp(16f),dp(12f),dp(16f),dp(12f))
+            background=android.graphics.drawable.GradientDrawable().apply{setColor(0xD91C2228.toInt());cornerRadius=dp(24f).toFloat();setStroke(dp(1f),0x77FFFFFF.toInt())}
+            elevation=dp(8f).toFloat()
+        }
+        c.addView(txt("NOW PLAYING",10f,0xFFE8E9EA.toInt(),true,Gravity.START))
         val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
-        val art=ImageView(this).apply{scaleType=ImageView.ScaleType.CENTER_CROP;setImageResource(android.R.drawable.ic_media_play);background=android.graphics.drawable.GradientDrawable().apply{setColor(0xFF34383D.toInt());cornerRadius=dp(9f).toFloat()};clipToOutline=true}
-        row.addView(art,LinearLayout.LayoutParams(dp(68f),dp(68f)).apply{rightMargin=dp(11f)})
+        val art=FrameLayout(this).apply{
+            background=android.graphics.drawable.GradientDrawable().apply{setColor(0xFF394B4E.toInt());cornerRadius=dp(15f).toFloat()}
+            addView(TextView(this@MainActivity).apply{text="♫";textSize=36f;gravity=Gravity.CENTER;setTextColor(0xFFE8C66A.toInt())},FrameLayout.LayoutParams(-1,-1))
+        }
+        row.addView(art,LinearLayout.LayoutParams(dp(76f),dp(76f)).apply{rightMargin=dp(13f)})
         val meta=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER_VERTICAL}
-        meta.addView(txt("Open Spotify",14f,Color.WHITE,true,Gravity.START))
-        meta.addView(txt("No track playing · Open Spotify to listen",10f,0xFFD2D4D7.toInt(),false,Gravity.START))
-        row.addView(meta,LinearLayout.LayoutParams(0,-2,1f));c.addView(row,LinearLayout.LayoutParams(-1,0,1f))
-        c.addView(txt("OPEN SPOTIFY  ▶",11f,0xFFFFD36A.toInt(),true,Gravity.START).apply{setOnClickListener{launchSpec(dockSpecs[2])}})
-        c.setOnClickListener{launchSpec(dockSpecs[2])};return c
+        meta.addView(txt("Your music",15f,Color.WHITE,true,Gravity.START))
+        meta.addView(txt("Continue listening on Spotify",10f,0xFFCED5D8.toInt(),false,Gravity.START))
+        row.addView(meta,LinearLayout.LayoutParams(0,-2,1f))
+        c.addView(row,LinearLayout.LayoutParams(-1,0,1f))
+        val controls=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
+        controls.addView(txt("‹‹",22f,Color.WHITE,true))
+        controls.addView(View(this),LinearLayout.LayoutParams(0,dp(1f),1f))
+        controls.addView(txt("▶",18f,0xFFE8C66A.toInt(),true))
+        controls.addView(View(this),LinearLayout.LayoutParams(0,dp(1f),1f))
+        controls.addView(txt("››",22f,Color.WHITE,true))
+        c.addView(controls,LinearLayout.LayoutParams(-1,dp(34f)))
+        c.setOnClickListener{launchSpec(dockSpecs[2])}
+        return c
     }
 
     private inner class ScenicPreview(context:android.content.Context):View(context){
