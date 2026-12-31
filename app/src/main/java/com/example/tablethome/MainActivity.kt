@@ -119,7 +119,7 @@ class MainActivity : Activity() {
 
     private fun render(){
         val root=SwipeFrame();rootFrame=root
-        if(wallpaperUri!=null){val wallpaper=ImageView(this).apply{scaleType=ImageView.ScaleType.CENTER_CROP;setImageURI(wallpaperUri)};root.addView(wallpaper,FrameLayout.LayoutParams(-1,-1))}else root.addView(ScenicPreview(this),FrameLayout.LayoutParams(-1,-1))
+        if(wallpaperUri!=null){val wallpaper=ImageView(this).apply{scaleType=ImageView.ScaleType.CENTER_CROP;setImageURI(wallpaperUri)};root.addView(wallpaper,FrameLayout.LayoutParams(-1,-1))}else root.addView(ReferenceWallpaper(this),FrameLayout.LayoutParams(-1,-1))
         root.setOnDragListener { _, e -> if(e.action==DragEvent.ACTION_DROP){val pkg=e.clipData.getItemAt(0).text.toString();val item=(homeApps+extraApps).firstOrNull{it.pkg==pkg};if(item!=null){if(page==0){extraApps.remove(item);if(!homeApps.contains(item))homeApps.add(item)}else{homeApps.remove(item);if(!extraApps.contains(item))extraApps.add(item)};saveAppOrder();render()};true}else e.action==DragEvent.ACTION_DRAG_STARTED||e.action==DragEvent.ACTION_DRAG_ENTERED||e.action==DragEvent.ACTION_DRAG_EXITED||e.action==DragEvent.ACTION_DRAG_ENDED }
         val pageLayout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(22f),0,dp(22f),0);clipChildren=false;clipToPadding=false}
         root.addView(pageLayout,FrameLayout.LayoutParams(-1,-1))
@@ -193,6 +193,7 @@ class MainActivity : Activity() {
         }
         bottom.addView(dock,LinearLayout.LayoutParams((resources.displayMetrics.widthPixels*.94f).toInt(),dp(88f)))
 
+        pageLayout.addView(View(this),LinearLayout.LayoutParams(-1,0,1f))
         pageLayout.addView(bottom)
         setContentView(root)
     }
@@ -247,7 +248,7 @@ class MainActivity : Activity() {
         row.addView(art,LinearLayout.LayoutParams(dp(68f),dp(68f)).apply{rightMargin=dp(11f)})
         val meta=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER_VERTICAL}
         meta.addView(txt("Open Spotify",14f,Color.WHITE,true,Gravity.START))
-        meta.addView(txt("Playback details unavailable in safe mode",10f,0xFFD2D4D7.toInt(),false,Gravity.START))
+        meta.addView(txt("No track playing · Open Spotify to listen",10f,0xFFD2D4D7.toInt(),false,Gravity.START))
         row.addView(meta,LinearLayout.LayoutParams(0,-2,1f));c.addView(row,LinearLayout.LayoutParams(-1,0,1f))
         c.addView(txt("OPEN SPOTIFY  ▶",11f,0xFFFFD36A.toInt(),true,Gravity.START).apply{setOnClickListener{launchSpec(dockSpecs[2])}})
         c.setOnClickListener{launchSpec(dockSpecs[2])};return c
